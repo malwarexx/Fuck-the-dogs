@@ -102,6 +102,15 @@ func _physics_process(delta: float) -> void:
 		return
 	var prev := global_position
 	global_position += dir * ARROW_SPEED * delta
+	# cajas, TNT y pilares, como los demás proyectiles
+	for m in get_tree().get_nodes_in_group("box_manager"):
+		if m.has_method("arrow_hit") and m.arrow_hit(prev, global_position):
+			queue_free()
+			return
+	var ray := PhysicsRayQueryParameters3D.create(prev, global_position, 1)
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		queue_free()
+		return
 	if is_instance_valid(shooter):
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or not e.has_method("take_damage"): continue

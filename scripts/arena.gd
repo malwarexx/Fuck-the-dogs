@@ -32,6 +32,8 @@ var _time: float = 0.0
 var _doors: Dictionary = {}
 # Obstáculos de piedra por cuarto
 var _obstacles_group: Node3D = null
+var pillar_spots: Array = []
+static var _gate_mesh: ArrayMesh = null
 
 func _ready() -> void:
 	_setup_environment()
@@ -257,8 +259,16 @@ func _build_doors() -> void:
 		if dir != "S":
 			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.2, 0.55, 1.1), Vector3(0, 3.65, 0), gold)
 		var gate = Node3D.new(); frame.add_child(gate)
-		for i in range(-3, 4):
-			MeshFactory3D.add_cyl(gate, 0.06, 0.06, 2.8, Vector3(i * 0.55, 1.4, 0), iron, 4)
+		if _gate_mesh == null:
+			var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i in range(-3, 4):
+				_append_cyl_to_st(st, 0.06, 0.06, 2.8, 4, Transform3D(Basis(), Vector3(i * 0.55, 1.4, 0)))
+			_gate_mesh = st.commit()
+		var bars = MeshInstance3D.new()
+		bars.mesh = _gate_mesh
+		bars.material_override = iron
+		bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate.add_child(bars)
 
 		# Faro/alfombra rúnica en el suelo delante de la puerta
 		var beacon = MeshInstance3D.new()
@@ -325,7 +335,10 @@ func set_room_layout(layout_id: int) -> void:
 		1: spots = [Vector3(-9.5, 0, -5.0), Vector3(9.5, 0, -5.0), Vector3(-9.5, 0, 5.0), Vector3(9.5, 0, 5.0)]
 		2: spots = [Vector3(-6.0, 0, 0.0), Vector3(6.0, 0, 0.0)]
 		3: spots = [Vector3(0.0, 0, -4.5), Vector3(-11.0, 0, 4.0), Vector3(11.0, 0, 4.0)]
+		4: spots = [Vector3(-10.0, 0, -5.5), Vector3(0.0, 0, -5.5), Vector3(10.0, 0, -5.5), Vector3(-10.0, 0, 5.5), Vector3(0.0, 0, 5.5), Vector3(10.0, 0, 5.5)]
+		5: spots = [Vector3(-11.0, 0, -6.0), Vector3(-5.5, 0, -3.0), Vector3(5.5, 0, 3.0), Vector3(11.0, 0, 6.0)]
 		_: spots = []
+	pillar_spots = spots
 
 	var p_mat = PS2Materials.get_mat("stone_pillar")
 	var g_mat = PS2Materials.get_mat("limbo_gold")

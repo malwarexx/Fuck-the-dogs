@@ -1247,10 +1247,22 @@ func _dia_start_jump() -> void:
 		invuln_timer = 0.5
 	if _dia_shadow == null:
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.9, 0.9)
+		quad.size = Vector2(1.5, 1.5)
 		_dia_shadow = MeshInstance3D.new()
 		_dia_shadow.mesh = quad
-		_dia_shadow.material_override = PS2Materials.make_unshaded(Color(0.02, 0.02, 0.04))
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		grad.colors = PackedColorArray([Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.4), Color(0, 0, 0, 0.0)])
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.albedo_texture = tex
+		_dia_shadow.material_override = sm
 		_dia_shadow.rotation_degrees.x = -90.0
 		_dia_shadow.position.y = 0.03
 		_dia_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1278,6 +1290,7 @@ func _dia_process_jump(delta: float) -> void:
 			return
 		_dia_jump_phase = "rise" if _dia_y > _dia_prev_y else "fall"
 	visuals.position.y = maxf(0.0, lerpf(_dia_prev_y, _dia_y, _dia_acc / DIA_TICK)) * DIA_BLOCK
+	_dia_shadow.scale = Vector3.ONE * (1.0 - visuals.position.y * 0.2)
 
 func _dia_crit_fx(pos: Vector3) -> void:
 	DiaFx.crit(_dia_fx_parent(), pos + Vector3(0.0, 0.9, 0.0))

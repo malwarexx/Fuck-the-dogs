@@ -15,6 +15,7 @@ class_name Main
 @export var enemy_bomber_scene: PackedScene = preload("res://scenes/enemy_bomber.tscn")
 
 const BossAngelClass = preload("res://scripts/boss_angel.gd")
+const RoomDeco = preload("res://scripts/room_deco.gd")
 const PeluEffectsClass = preload("res://scripts/pelu_effects.gd")
 
 var score: int = 0
@@ -32,6 +33,7 @@ var is_boss_wave: bool = false
 var has_skipped_to_boss: bool = false
 var _boss_ref: Node3D = null
 var _room_props: Node3D = null
+var _deco_seed: int = 0
 var _obstacle_nodes: Array[Node3D] = []   # obstáculos activos en la sala
 var _active_pedestals: Array[Dictionary] = []
 
@@ -127,6 +129,9 @@ func _ready() -> void:
 	boss_hp_container.visible = false
 	wave_banner.visible = false
 
+	add_to_group("box_manager")
+	RoomDeco.clear_cache()
+	_deco_seed = randi() % 100000
 	btn_restart.pressed.connect(_on_restart_pressed)
 	btn_menu.pressed.connect(_on_menu_pressed)
 	btn_resume.pressed.connect(_on_resume_pressed)
@@ -565,7 +570,13 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	for p in _room_props.get_children(): p.queue_free()
 	_active_pedestals.clear()
 
-	arena.set_room_layout(room["layout"])
+	var layout: int = room["layout"]
+	if room["type"] == "combat":
+		layout = [0, 1, 0, 2, 3, 4, 0, 5][posmod(hash(Vector3i(coord.x, coord.y, _deco_seed)), 8)]
+	arena.set_room_layout(layout)
+	if room["type"] != "boss":
+		var theme := posmod(coord.x * 2 + coord.y * 3 + _deco_seed, RoomDeco.THEMES)
+		RoomDeco.build(_room_props, hash(Vector3i(coord.x, coord.y, _deco_seed)), theme)
 
 	# Posicionar jugador frente a la puerta de entrada
 	if is_instance_valid(player):
@@ -775,6 +786,7 @@ func _spawn_room_obstacles(room: Dictionary) -> void:
 		for n in _obstacle_nodes:
 			if is_instance_valid(n) and n.position.distance_to(pos) < 2.5:
 				too_close = true; break
+		if arena.pillar_spots.any(func(p): return p.distance_to(pos) < 2.4): too_close = true
 		if too_close: continue
 
 		var roll = rng.randf()
@@ -785,6 +797,7 @@ func _spawn_room_obstacles(room: Dictionary) -> void:
 		else:
 			_spawn_box(pos)
 		placed += 1
+	_spawn_traps(candidates, rng)
 
 func _spawn_tnt(pos: Vector3) -> void:
 	var root = Node3D.new()
@@ -841,6 +854,59 @@ func _spawn_tnt(pos: Vector3) -> void:
 	# Metadata para identificarlo
 	root.set_meta("obs_type", "tnt")
 	root.set_meta("exploded", false)
+
+func _spawn_traps(candidates: Array[Vector3], rng: RandomNumberGenerator) -> void:
+	var amount := rng.randi_range(0, 3)
+	for pos in candidates:
+		if amount <= 0: break
+		if arena.pillar_spots.any(func(p): return p.distance_to(pos) < 2.8): continue
+		if _obstacle_nodes.any(func(n): return n.position.distance_to(pos) < 2.8): continue
+		_spawn_trap(pos, rng.randf() < 0.5, rng.randf() * 2.8)
+		amount -= 1
+
+# Trampa de piso con ciclo: pinchos que salen o rejilla de fuego
+func _spawn_trap(pos: Vector3, fire: bool, offset: float) -> void:
+	var root = Node3D.new()
+	root.position = pos
+	_room_props.add_child(root)
+	_obstacle_nodes.append(root)
+	var plate = MeshInstance3D.new()
+	var pm = BoxMesh.new(); pm.size = Vector3(1.8, 0.05, 1.8)
+	plate.mesh = pm
+	plate.material_override = PS2Materials.make_flat_mat(Color(0.20, 0.08, 0.06) if fire else Color(0.16, 0.16, 0.20))
+	plate.position.y = 0.03
+	root.add_child(plate)
+	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cone = CylinderMesh.new()
+	cone.top_radius = 0.0; cone.bottom_radius = 0.2 if fire else 0.12; cone.height = 0.9 if fire else 0.55
+	cone.radial_segments = 4; cone.rings = 1
+	for x in [-0.55, 0.0, 0.55]:
+		for z in [-0.55, 0.0, 0.55]:
+			st.append_from(cone, 0, Transform3D(Basis(), Vector3(x, cone.height * 0.5, z)))
+	var danger = MeshInstance3D.new()
+	danger.mesh = st.commit()
+	danger.material_override = PS2Materials.make_flat_mat(Color(1.0, 0.45, 0.05), 0.8, 0.0, Color(1.0, 0.4, 0.0), 1.4) if fire else PS2Materials.make_flat_mat(Color(0.7, 0.7, 0.76), 0.5)
+	root.add_child(danger)
+	root.set_meta("obs_type", "trap")
+	root.set_meta("t", offset)
+	root.set_meta("danger", danger)
+
+# Flechas de Diamond: devuelve true si el tramo golpeó una caja o TNT
+func arrow_hit(from: Vector3, to: Vector3) -> bool:
+	for node in _obstacle_nodes.duplicate():
+		if not is_instance_valid(node) or node.is_queued_for_deletion(): continue
+		var kind = node.get_meta("obs_type", "")
+		if kind != "box" and kind != "tnt": continue
+		var p: Vector3 = node.global_position
+		p.y = from.y
+		if Geometry3D.get_closest_point_to_segment(p, from, to).distance_to(p) > 0.8: continue
+		if kind == "box":
+			_hit_box_obstacle(node)
+		elif not node.get_meta("exploded", false):
+			node.set_meta("exploded", true)
+			_explode_tnt(node)
+		return true
+	return false
 
 func _spawn_spikes(pos: Vector3) -> void:
 	var root = Node3D.new()
@@ -928,6 +994,17 @@ func _process_obstacles(delta: float) -> void:
 							_explode_tnt(node)
 							break
 
+			"trap":
+				var t: float = node.get_meta("t") + delta
+				node.set_meta("t", t)
+				var phase := fmod(t, 2.8)
+				var danger: MeshInstance3D = node.get_meta("danger")
+				var active := phase > 1.8
+				danger.visible = phase > 1.2   # aviso antes de dañar
+				danger.scale.y = 1.0 if active else 0.2
+				var off: Vector3 = ppos - node.global_position
+				if active and absf(off.x) < 0.9 and absf(off.z) < 0.9 and player.visuals.position.y < 0.3:
+					player.take_damage(OBS_SPIKE_DMG)
 			"spikes":
 				var timer = node.get_meta("spike_timer", 0.0) + delta
 				node.set_meta("spike_timer", timer)
