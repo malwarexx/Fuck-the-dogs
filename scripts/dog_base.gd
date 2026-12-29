@@ -50,6 +50,7 @@ func _ready() -> void:
 	skin_index = randi() % SKIN_IDS.size()
 
 	dog_rig = MeshFactory3D.build_dog_rig(SKIN_IDS[skin_index])
+	preload("res://scripts/monster_skins.gd").apply(get_script().resource_path.get_file().get_basename(), dog_rig)
 	visuals = dog_rig["root"]
 	_body_mat = dog_rig["body_mat"]
 	_base_body_col = dog_rig["base_body_col"]

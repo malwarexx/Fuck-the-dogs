@@ -993,7 +993,8 @@ func _explode_tnt(node: Node3D) -> void:
 func hit_boxes(origin: Vector3, aim: Vector3, radius: float, min_dot: float, max_side: float = 1000.0) -> void:
 	for node in _obstacle_nodes.duplicate():
 		if not is_instance_valid(node) or node.is_queued_for_deletion(): continue
-		if node.get_meta("obs_type", "") != "box": continue
+		var kind = node.get_meta("obs_type", "")
+		if kind != "box" and kind != "tnt": continue
 		var to_box = node.global_position - origin
 		to_box.y = 0.0
 		var dist = to_box.length()
@@ -1001,7 +1002,20 @@ func hit_boxes(origin: Vector3, aim: Vector3, radius: float, min_dot: float, max
 		if dist > 0.6:
 			if aim.dot(to_box / dist) < min_dot: continue
 			if (to_box - aim * aim.dot(to_box)).length() > max_side: continue
-		_hit_box_obstacle(node)
+		if kind == "tnt":
+			_light_tnt(node)
+		else:
+			_hit_box_obstacle(node)
+
+func _light_tnt(node: Node3D) -> void:
+	if node.get_meta("exploded", false): return
+	node.set_meta("exploded", true)
+	var base = node.scale
+	var tw = node.create_tween()
+	for i in range(3):
+		tw.tween_property(node, "scale", base * 1.25, 0.11)
+		tw.tween_property(node, "scale", base, 0.11)
+	tw.tween_callback(_explode_tnt.bind(node))
 
 func _hit_box_obstacle(node: Node3D) -> void:
 	if not is_instance_valid(node): return
@@ -2141,6 +2155,7 @@ func _boot_warmup_and_open() -> void:
 	_do_iris_open()
 
 func _do_iris_open() -> void:
+	set_meta("booted", true)   # avisa a la pantalla de carga que ya puede irse
 	if not is_instance_valid(_iris_overlay): return
 	var tw = create_tween()
 	tw.tween_method(func(r: float): _iris_overlay.set_radius(r),

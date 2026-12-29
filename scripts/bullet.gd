@@ -490,6 +490,16 @@ func setup(p_direction_xz: Vector3, p_is_enemy: bool, p_speed: float = 14.0, p_d
 		if col_shape and projectile_type != "hairball" and projectile_type != "pelu_shockwave":
 			col_shape.shape = _shape_big if p_size_mult > 1.15 else _shape_note
 
+	_add_enemy_deco()
+
+var _deco: Node3D = null
+
+func _add_enemy_deco() -> void:
+	if not is_enemy or projectile_type not in ["arrow", "mage_orb", "plague_orb"]:
+		return
+	mesh_node.mesh = null
+	_deco = preload("res://scripts/monster_skins.gd").decorate_bullet(self, projectile_type)
+
 func _orient_to_direction() -> void:
 	if direction.length_squared() > 0.0001:
 		rotation.y = atan2(-direction.x, -direction.z)
@@ -497,6 +507,8 @@ func _orient_to_direction() -> void:
 func _physics_process(delta: float) -> void:
 	if is_popping:
 		return
+	if _deco != null:
+		_deco.rotate_z(delta * 9.0)
 
 	if homing_strength > 0.0 and not is_enemy:
 		_homing_search_timer -= delta

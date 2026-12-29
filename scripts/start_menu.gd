@@ -463,10 +463,8 @@ func _on_play_pressed() -> void:
 		return
 	_playing = true
 	SoundManager.play_laser()
-	var iris = _IrisClose.new()
-	get_node("UI").add_child(iris)
-	# close_then se llama deferred para que _ready del nodo corra primero
-	iris.call_deferred("close_then", func(): get_tree().change_scene_to_file("res://scenes/loading_screen.tscn"))
+	var overlay = preload("res://scripts/loading_overlay.gd").new()
+	get_tree().root.add_child(overlay)
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()
