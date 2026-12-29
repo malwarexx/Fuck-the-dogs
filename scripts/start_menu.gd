@@ -506,7 +506,7 @@ func _build_cartel_viewport() -> void:
 		anim_player.play(anim_player.get_animation_list()[0])
 
 	_cartel_container = SubViewportContainer.new()
-	_cartel_container.position  = Vector2(674, 8)   # empieza fuera de pantalla
+	_cartel_container.position  = Vector2(684, 8)   # empieza fuera de pantalla
 	_cartel_container.size      = Vector2(380, 190)
 	_cartel_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cartel_container.z_index   = 50
@@ -517,11 +517,11 @@ func _build_cartel_viewport() -> void:
 func _spawn_now_playing_cartel() -> void:
 	if not is_instance_valid(_cartel_container): return
 	# Solo fade-in y slide — todo ya está pre-cargado, sin lag
-	_cartel_container.position.x = 634 + 40.0
+	_cartel_container.position.x = 644 + 40.0
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(_cartel_container, "modulate:a", 1.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_cartel_container, "position:x", 634.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_cartel_container, "position:x", 644.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.set_parallel(false)
 	tw.tween_interval(6.0)
 	tw.tween_property(_cartel_container, "modulate:a", 0.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
