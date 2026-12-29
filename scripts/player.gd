@@ -1835,6 +1835,7 @@ func _pelu_third_bite(parent: Node3D, origin: Vector3, aim: Vector3, base_dmg: i
 	_pelu_chomp_t = 0.0
 	_pelu_chomp_power = 1.0
 	PeluEffectsClass.spawn_bite(parent, origin + aim * 0.55, aim, 1.15, false)
+	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, PELU_BITE_RADIUS, 0.15)
 	var wave = bullet_scene.instantiate() as Bullet
 	parent.add_child(wave)
 	wave.global_position = Vector3(origin.x + aim.x * 0.9, Bullet.BULLET_Y, origin.z + aim.z * 0.9)
@@ -1884,6 +1885,7 @@ func _pelu_wake_bite() -> void:
 		PeluEffectsClass.spawn_ultimate_ring(parent, global_position, PELU_ULT_RADIUS)
 		var blast = SonicBlast._acquire(parent)
 		blast.setup(origin + aim * 2.0, aim, Color("#ffb0d4"))
+	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, PELU_ULT_RADIUS, PELU_ULT_DOT)
 	var scale_dmg = 1.0 + 0.15 * float(bullet_damage - 2)
 	for e in _get_enemies():
 			if not is_instance_valid(e) or not e.has_method("take_damage"):
@@ -2014,6 +2016,7 @@ func _process_cat_laser(delta: float) -> void:
 func _apply_laser_damage() -> void:
 	if not is_instance_valid(get_tree()):
 		return
+	get_tree().call_group("box_manager", "hit_boxes", global_position, _cat_laser_dir, CAT_LASER_RANGE, 0.0, 0.8)
 	var origin = global_position
 	for e in _get_enemies():
 		if not is_instance_valid(e) or not e.has_method("take_damage"):
@@ -2091,6 +2094,8 @@ func _shoot_negro() -> void:
 				e.take_damage(maxi(1, slash_dmg))
 				on_negro_hit()
 			SoundManager.play_hit()
+
+	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, NEGRO_SLASH_RANGE + negro_slash_range_bonus, 0.1)
 
 	negro_slash_count += 1
 	if negro_slash_count % NEGRO_WAVE_EVERY == 0:
@@ -2545,6 +2550,7 @@ func _dia_swing_sword() -> void:
 	_dia_swing_yaw = atan2(aim.x, aim.z)
 	visuals.rotation.y = _dia_swing_yaw
 	_dia_start_sweep(_dia_swing_yaw)
+	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, DIA_SLASH_RANGE + _dia_sweep_bonus, 0.0)
 
 	# Aplicar daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o y retroceso a enemigos en rango
 	for e in _get_enemies():
@@ -2876,6 +2882,7 @@ func _process_negro_hakai(delta: float) -> void:
 
 func _apply_hakai_damage() -> void:
 	if not is_instance_valid(get_tree()): return
+	get_tree().call_group("box_manager", "hit_boxes", global_position, _negro_hakai_dir, NEGRO_HAKAI_RANGE, 0.0, 0.9)
 	var origin = global_position
 	for e in _get_enemies():
 		if not is_instance_valid(e) or not e.has_method("take_damage"): continue

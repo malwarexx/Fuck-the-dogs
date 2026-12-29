@@ -840,6 +840,8 @@ func _spawn_box(pos: Vector3) -> void:
 	var root = Node3D.new()
 	root.name = "Box"
 	root.position = pos
+	root.scale = Vector3.ONE * 1.8   # tamaño de la caja
+	add_to_group("box_manager")     # para que el player pueda pegarles
 	_room_props.add_child(root)
 	_obstacle_nodes.append(root)
 
@@ -893,7 +895,8 @@ func _process_obstacles(delta: float) -> void:
 				# Explotar si una bala pasa cerca
 				if is_instance_valid(bullets_container):
 					for b in bullets_container.get_children():
-						if is_instance_valid(b) and b.global_position.distance_to(node.global_position) < 0.8:
+						# Distancia solo en el piso: las balas vuelan a 0.78 de altura
+						if is_instance_valid(b) and Vector2(b.global_position.x - node.global_position.x, b.global_position.z - node.global_position.z).length() < 0.6:
 							node.set_meta("exploded", true)
 							_explode_tnt(node)
 							break
@@ -911,8 +914,11 @@ func _process_obstacles(delta: float) -> void:
 				# Las cajas se rompen al recibir balas
 				if is_instance_valid(bullets_container):
 					for b in bullets_container.get_children():
-						if is_instance_valid(b) and b.global_position.distance_to(node.global_position) < 0.6:
+						if not is_instance_valid(b) or b.is_enemy or b.is_popping: continue
+						if Vector2(b.global_position.x - node.global_position.x, b.global_position.z - node.global_position.z).length() < 0.65:
 							_hit_box_obstacle(node)
+							if b.pierce_left <= 0:
+								b.despawn()
 							break
 
 			"food":
@@ -955,6 +961,20 @@ func _explode_tnt(node: Node3D) -> void:
 	SoundManager.play_gib_explosion()
 	node.queue_free()
 	_obstacle_nodes.erase(node)
+
+# Golpes sin bala (zarpazo, espada, mordida, rayos)
+func hit_boxes(origin: Vector3, aim: Vector3, radius: float, min_dot: float, max_side: float = 1000.0) -> void:
+	for node in _obstacle_nodes.duplicate():
+		if not is_instance_valid(node) or node.is_queued_for_deletion(): continue
+		if node.get_meta("obs_type", "") != "box": continue
+		var to_box = node.global_position - origin
+		to_box.y = 0.0
+		var dist = to_box.length()
+		if dist > radius: continue
+		if dist > 0.6:
+			if aim.dot(to_box / dist) < min_dot: continue
+			if (to_box - aim * aim.dot(to_box)).length() > max_side: continue
+		_hit_box_obstacle(node)
 
 func _hit_box_obstacle(node: Node3D) -> void:
 	if not is_instance_valid(node): return
