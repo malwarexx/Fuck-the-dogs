@@ -1,0 +1,511 @@
+[gd_scene format=3 uid="uid://cmeq7y8873w1x"]
+
+[ext_resource type="Script" uid="uid://gbb4bwnjffru" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://0vuca5vdf6h2" path="res://scripts/arena.gd" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="Script" uid="uid://djichvgufhcyk" path="res://scripts/upgrade_panel.gd" id="4_upgrade"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.06, 0.035, 0.055, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.76, 0.58, 0.24, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.78, 0.12, 0.22, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
+[sub_resource type="LabelSettings" id="LabelSettings_fps"]
+font_color = Color(0.95, 0.89, 0.74, 1)
+shadow_size = 2
+shadow_color = Color(0, 0, 0, 0.9)
+
+[sub_resource type="LabelSettings" id="LabelSettings_boss"]
+font_size = 20
+font_color = Color(0.98, 0.89, 0.68, 1)
+outline_size = 4
+outline_color = Color(0.42, 0.04, 0.09, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_bg"]
+bg_color = Color(0.055, 0.03, 0.048, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.84, 0.64, 0.24, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_fill"]
+bg_color = Color(0.84, 0.12, 0.22, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel_crimson"]
+bg_color = Color(0.06, 0.038, 0.058, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.76, 0.14, 0.24, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+shadow_color = Color(0, 0, 0, 0.75)
+shadow_size = 12
+
+[sub_resource type="LabelSettings" id="LabelSettings_gameover"]
+font_size = 26
+font_color = Color(0.94, 0.22, 0.28, 1)
+outline_size = 4
+outline_color = Color(0.06, 0.02, 0.03, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
+bg_color = Color(0.11, 0.06, 0.08, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.8, 0.62, 0.26, 0.92)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
+bg_color = Color(0.62, 0.1, 0.18, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.98, 0.86, 0.5, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel_gold"]
+bg_color = Color(0.06, 0.045, 0.068, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.82, 0.64, 0.26, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+shadow_color = Color(0, 0, 0, 0.75)
+shadow_size = 12
+
+[sub_resource type="LabelSettings" id="LabelSettings_pause"]
+font_size = 30
+font_color = Color(0.96, 0.86, 0.58, 1)
+outline_size = 4
+outline_color = Color(0.32, 0.05, 0.09, 1)
+
+[node name="Main" type="Node3D" unique_id=63823808]
+script = ExtResource("1_main")
+
+[node name="Arena" type="Node3D" parent="." unique_id=1085341408]
+script = ExtResource("2_arena")
+
+[node name="Enemies" type="Node3D" parent="." unique_id=562148244]
+
+[node name="Bullets" type="Node3D" parent="." unique_id=2004938685]
+
+[node name="Player" parent="." unique_id=133604863 instance=ExtResource("3_player")]
+
+[node name="SpawnTimer" type="Timer" parent="." unique_id=756829935]
+wait_time = 1.2
+
+[node name="PS2PostProcess" type="CanvasLayer" parent="." unique_id=1841418810]
+layer = 10
+
+[node name="VignetteRect" type="TextureRect" parent="PS2PostProcess" unique_id=686176583]
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=127012301]
+layer = 20
+
+[node name="HUD" type="Control" parent="UI" unique_id=1579112588]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HPLabel" type="Label" parent="UI/HUD" unique_id=768129601]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 240.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.95, 0.89, 0.74, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+theme_override_constants/shadow_offset_y = 2
+text = "VIDA GATITO: 10 / 10"
+
+[node name="HPBar" type="ProgressBar" parent="UI/HUD" unique_id=1787089635]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 46.0
+offset_right = 260.0
+offset_bottom = 60.0
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+max_value = 10.0
+value = 10.0
+show_percentage = false
+
+[node name="WaveLabel" type="Label" parent="UI/HUD" unique_id=1945893286]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 260.0
+offset_bottom = 94.0
+theme_override_colors/font_color = Color(0.92, 0.76, 0.36, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+text = "CUARTO: INICIO"
+
+[node name="EnemiesLeftLabel" type="Label" parent="UI/HUD" unique_id=760644381]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 94.0
+offset_right = 260.0
+offset_bottom = 118.0
+theme_override_colors/font_color = Color(0.86, 0.74, 0.52, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "Enemigos restantes: 4"
+
+[node name="ScoreLabel" type="Label" parent="UI/HUD" unique_id=2077559320]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 118.0
+offset_right = 260.0
+offset_bottom = 142.0
+theme_override_colors/font_color = Color(0.84, 0.79, 0.7, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+text = "Perros derrotados: 0"
+
+[node name="FPSLabel" type="Label" parent="UI/HUD" unique_id=256313787]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 144.0
+offset_right = 160.0
+offset_bottom = 172.0
+text = "FPS: 60"
+label_settings = SubResource("LabelSettings_fps")
+
+[node name="BossHPContainer" type="VBoxContainer" parent="UI/HUD" unique_id=1320827553]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 16.0
+offset_right = 240.0
+offset_bottom = 74.0
+grow_horizontal = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="BossNameLabel" type="Label" parent="UI/HUD/BossHPContainer" unique_id=1956716822]
+layout_mode = 2
+text = "The Ar-CANgel // EL AR-CÁNGEL CANINO"
+label_settings = SubResource("LabelSettings_boss")
+horizontal_alignment = 1
+
+[node name="BossPhaseLabel" type="Label" parent="UI/HUD/BossHPContainer" unique_id=1717475536]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.58, 0.62, 1)
+theme_override_font_sizes/font_size = 12
+text = "FASE 1: BENDICIÓN CELESTIAL"
+horizontal_alignment = 1
+
+[node name="BossBar" type="ProgressBar" parent="UI/HUD/BossHPContainer" unique_id=287028921]
+custom_minimum_size = Vector2(480, 16)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_boss_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
+max_value = 120.0
+value = 120.0
+show_percentage = false
+
+[node name="ControlsLabel" type="Label" parent="UI/HUD" unique_id=1461620230]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -34.0
+offset_right = 460.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.84, 0.76, 0.62, 0.9)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+text = "WASD: Moverse | Ratón: Apuntar | Click: Disparar | Espacio/Der: Dash | Rueda: Zoom | Shift: Foco | Esc: Pausa"
+horizontal_alignment = 1
+
+[node name="WaveBanner" type="Label" parent="UI" unique_id=708272276]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -350.0
+offset_top = -40.0
+offset_right = 350.0
+offset_bottom = 40.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.44, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 36
+text = "¡OLA 1!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="UpgradePanel" type="Control" parent="UI" unique_id=1543915838]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_upgrade")
+
+[node name="ColorRect" type="ColorRect" parent="UI/UpgradePanel" unique_id=1649082283]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.022, 0.042, 0.88)
+
+[node name="Center" type="CenterContainer" parent="UI/UpgradePanel" unique_id=1771289097]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/UpgradePanel/Center" unique_id=20266297]
+layout_mode = 2
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="Title" type="Label" parent="UI/UpgradePanel/Center/VBox" unique_id=1111722582]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.86, 0.58, 1)
+theme_override_colors/font_shadow_color = Color(0.38, 0.05, 0.1, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 28
+text = "— OLA SUPERADA • ELIGE TU RELIQUIA —"
+horizontal_alignment = 1
+
+[node name="CardsContainer" type="HBoxContainer" parent="UI/UpgradePanel/Center/VBox" unique_id=290682704]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="GameOverPanel" type="PanelContainer" parent="UI" unique_id=250299816]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -126.0
+offset_right = 220.0
+offset_bottom = 126.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel_crimson")
+
+[node name="VBox" type="VBoxContainer" parent="UI/GameOverPanel" unique_id=34269931]
+layout_mode = 2
+theme_override_constants/separation = 11
+alignment = 1
+
+[node name="GameOverTitle" type="Label" parent="UI/GameOverPanel/VBox" unique_id=1527937355]
+layout_mode = 2
+text = "HAS CAÍDO"
+label_settings = SubResource("LabelSettings_gameover")
+horizontal_alignment = 1
+
+[node name="RestartHint" type="Label" parent="UI/GameOverPanel/VBox" unique_id=618352750]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.78, 0.68, 1)
+text = "Presiona 'R' para regresar de la tumba:"
+horizontal_alignment = 1
+
+[node name="BtnRestart" type="Button" parent="UI/GameOverPanel/VBox" unique_id=1090984579]
+custom_minimum_size = Vector2(220, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "REINTENTAR [R]"
+
+[node name="BtnMenu" type="Button" parent="UI/GameOverPanel/VBox" unique_id=1565583256]
+custom_minimum_size = Vector2(220, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.9, 0.84, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "VOLVER AL MENÚ [ESC]"
+
+[node name="PausePanel" type="PanelContainer" parent="UI" unique_id=1896978995]
+process_mode = 3
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -195.0
+offset_top = -114.0
+offset_right = 195.0
+offset_bottom = 114.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel_gold")
+
+[node name="VBox" type="VBoxContainer" parent="UI/PausePanel" unique_id=341678291]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PauseTitle" type="Label" parent="UI/PausePanel/VBox" unique_id=709187297]
+layout_mode = 2
+text = "— PAUSA —"
+label_settings = SubResource("LabelSettings_pause")
+horizontal_alignment = 1
+
+[node name="BtnResume" type="Button" parent="UI/PausePanel/VBox" unique_id=4205415]
+custom_minimum_size = Vector2(240, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "CONTINUAR [ESC]"
+
+[node name="BtnPauseMenu" type="Button" parent="UI/PausePanel/VBox" unique_id=978646180]
+custom_minimum_size = Vector2(210, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.9, 0.84, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "VOLVER AL MENÚ"
+
+[node name="VictoryPanel" type="PanelContainer" parent="UI" unique_id=190476676]
+process_mode = 3
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -265.0
+offset_top = -148.0
+offset_right = 265.0
+offset_bottom = 148.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel_gold")
+
+[node name="VBox" type="VBoxContainer" parent="UI/VictoryPanel" unique_id=380426205]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="VictoryTitle" type="Label" parent="UI/VictoryPanel/VBox" unique_id=1049634946]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.44, 1)
+theme_override_colors/font_shadow_color = Color(0.38, 0.05, 0.1, 0.95)
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 30
+text = "VICTORIA // JAURÍA PURGADA"
+horizontal_alignment = 1
+
+[node name="VictorySubtitle" type="Label" parent="UI/VictoryPanel/VBox" unique_id=388079110]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.84, 0.72, 1)
+theme_override_font_sizes/font_size = 14
+text = "Has masacrado a The Ar-CANgel y reclamado el reino."
+horizontal_alignment = 1
+
+[node name="VictoryStats" type="Label" parent="UI/VictoryPanel/VBox" unique_id=1282069803]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.72, 0.34, 1)
+theme_override_font_sizes/font_size = 15
+text = "Perros derrotados: 0 | Olas completadas: 20"
+horizontal_alignment = 1
+
+[node name="BtnVictoryRestart" type="Button" parent="UI/VictoryPanel/VBox" unique_id=1960823277]
+custom_minimum_size = Vector2(230, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "JUGAR DE NUEVO [R]"
+
+[node name="BtnVictoryMenu" type="Button" parent="UI/VictoryPanel/VBox" unique_id=1876291853]
+custom_minimum_size = Vector2(210, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.9, 0.84, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "VOLVER AL MENÚ [ESC]"

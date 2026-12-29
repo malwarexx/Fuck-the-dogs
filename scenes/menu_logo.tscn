@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3 uid="uid://menu_logo"]
+
+[ext_resource type="Texture2D" path="res://assets/icons/logo_fuck_the_dogs.svg" id="1_logo"]
+
+[node name="MenuLogo" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 36.0
+offset_top = 88.0
+offset_right = 336.0
+offset_bottom = 228.0
+mouse_filter = 2
+
+[node name="LogoTexture" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("1_logo")
+stretch_mode = 5
+expand_mode = 1
+mouse_filter = 2

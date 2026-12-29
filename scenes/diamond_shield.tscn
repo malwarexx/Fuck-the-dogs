@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://8jgro6jsbn8p"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a5yg7"]
+albedo_color = Color(0.8041559, 0.382479, 0.15183488, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_Body"]
+size = Vector3(0.52, 0.9530713, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uqqgp"]
+
+[sub_resource type="BoxMesh" id="Mesh_Side"]
+size = Vector3(0.06, 0.98842835, 0.09)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p5rot"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y0xb6"]
+
+[sub_resource type="BoxMesh" id="Mesh_Top"]
+size = Vector3(0.64, 0.06, 0.09)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1kx1k"]
+
+[node name="DiamondShield" type="Node3D" unique_id=59800710]
+
+[node name="Plate" type="MeshInstance3D" parent="." unique_id=1802466330]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.016887099, -0.10811055)
+material_override = SubResource("StandardMaterial3D_a5yg7")
+cast_shadow = 0
+mesh = SubResource("Mesh_Body")
+
+[node name="LeftSideRim" type="MeshInstance3D" parent="." unique_id=581162655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.29, -0.031418562, -0.10811055)
+material_override = SubResource("StandardMaterial3D_uqqgp")
+cast_shadow = 0
+mesh = SubResource("Mesh_Side")
+
+[node name="RightSideRim" type="MeshInstance3D" parent="." unique_id=1632187437]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.29, -0.0058259964, -0.10811055)
+material_override = SubResource("StandardMaterial3D_p5rot")
+cast_shadow = 0
+mesh = SubResource("Mesh_Side")
+
+[node name="TopRim" type="MeshInstance3D" parent="." unique_id=1360622555]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4901507, -0.10811055)
+material_override = SubResource("StandardMaterial3D_y0xb6")
+cast_shadow = 0
+mesh = SubResource("Mesh_Top")
+
+[node name="TopRim" type="MeshInstance3D" parent="TopRim" unique_id=1390897445]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.9893443, 0)
+material_override = SubResource("StandardMaterial3D_1kx1k")
+cast_shadow = 0
+mesh = SubResource("Mesh_Top")

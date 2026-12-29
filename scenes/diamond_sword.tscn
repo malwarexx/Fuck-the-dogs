@@ -1,0 +1,107 @@
+[gd_scene format=3 uid="uid://b2nkn6qau7qrc"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Blade"]
+albedo_color = Color(0.26, 0.82, 0.8, 1)
+metallic = 0.2
+roughness = 0.55
+emission_enabled = true
+emission = Color(0.08, 0.4, 0.42, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_0"]
+size = Vector3(0.13, 0.13, 0.04867676)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_1"]
+size = Vector3(0.1196, 0.13, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_2"]
+size = Vector3(0.1092, 0.13, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_3"]
+size = Vector3(0.0988, 0.13, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_4"]
+size = Vector3(0.0884, 0.13, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade_Tip"]
+size = Vector3(0.05, 0.08, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p5rot"]
+albedo_color = Color(0.08, 0.4, 0.44, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="Mesh_Guard"]
+size = Vector3(0.3475, 0.08, 0.09)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Grip"]
+albedo_color = Color(0.35, 0.18, 0.06, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="Mesh_Grip"]
+size = Vector3(0.08, 0.26, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Guard"]
+albedo_color = Color(0.08, 0.4, 0.44, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="Mesh_Pommel"]
+size = Vector3(0.12, 0.08, 0.12)
+
+[node name="DiamondSword" type="Node3D" unique_id=976963907]
+transform = Transform3D(1, 0, 0, 0, 3.1391647e-07, 1, 0, -1, 3.1391647e-07, 0, -0.392, 0.02)
+
+[node name="Blade" type="Node3D" parent="." unique_id=347121472]
+
+[node name="Segment0" type="MeshInstance3D" parent="Blade" unique_id=1929490806]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.15965798, -0.004206745, -0.02719155)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_0")
+
+[node name="Segment1" type="MeshInstance3D" parent="Blade" unique_id=1226943171]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.2117177, 0.113434106, -0.05956182)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_1")
+
+[node name="Segment2" type="MeshInstance3D" parent="Blade" unique_id=2096911995]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.3099376, 0.20115113, -0.080976665)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_2")
+
+[node name="Segment3" type="MeshInstance3D" parent="Blade" unique_id=630365655]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.34219572, 0.3334402, -0.11028466)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_3")
+
+[node name="Segment4" type="MeshInstance3D" parent="Blade" unique_id=842100727]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.47339642, 0.39887118, -0.12775275)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_4")
+
+[node name="Tip" type="MeshInstance3D" parent="Blade" unique_id=1414925690]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.49976796, 0.50550574, -0.15138665)
+material_override = SubResource("Mat_Blade")
+cast_shadow = 0
+mesh = SubResource("Mesh_Blade_Tip")
+
+[node name="Crossguard" type="MeshInstance3D" parent="." unique_id=348248771]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.09281069, -0.096611336, -0.011281371)
+material_override = SubResource("StandardMaterial3D_p5rot")
+cast_shadow = 0
+mesh = SubResource("Mesh_Guard")
+
+[node name="Grip" type="MeshInstance3D" parent="." unique_id=629520253]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, -0.013641968, -0.1853489, 0.009861827)
+material_override = SubResource("Mat_Grip")
+cast_shadow = 0
+mesh = SubResource("Mesh_Grip")
+
+[node name="Pommel" type="MeshInstance3D" parent="." unique_id=1501387597]
+transform = Transform3D(-0.82452583, -0.56526273, 0.025204135, -0.5571552, 0.80331975, -0.21037018, 0.09866736, -0.18749833, -0.9772968, 0.082452565, -0.32191324, 0.04173687)
+material_override = SubResource("Mat_Guard")
+cast_shadow = 0
+mesh = SubResource("Mesh_Pommel")
