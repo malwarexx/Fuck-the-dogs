@@ -843,16 +843,40 @@ func _spawn_box(pos: Vector3) -> void:
 	_room_props.add_child(root)
 	_obstacle_nodes.append(root)
 
-	var box_mi = MeshInstance3D.new()
-	var bm = BoxMesh.new(); bm.size = Vector3(0.50, 0.50, 0.50)
-	box_mi.mesh = bm
-	box_mi.material_override = PS2Materials.make_flat_mat(Color(0.45, 0.28, 0.10), 0.8)
-	box_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box_mi.position = Vector3(0, 0.25, 0)
-	root.add_child(box_mi)
+	var wood = PS2Materials.make_flat_mat(Color(0.55, 0.36, 0.15), 0.85)
+	var frame = PS2Materials.make_flat_mat(Color(0.30, 0.17, 0.06), 0.9)
+	var center = Vector3(0, 0.25, 0)
+
+	# Centro de la caja (un poco hundido respecto al marco)
+	_add_box_part(root, Vector3(0.46, 0.46, 0.46), center, wood)
+
+	# Marco: 12 listones en los bordes
+	for a in [-0.215, 0.215]:
+		for b in [-0.215, 0.215]:
+			_add_box_part(root, Vector3(0.50, 0.07, 0.07), center + Vector3(0, a, b), frame)
+			_add_box_part(root, Vector3(0.07, 0.50, 0.07), center + Vector3(a, 0, b), frame)
+			_add_box_part(root, Vector3(0.07, 0.07, 0.50), center + Vector3(a, b, 0), frame)
+
+	# Tabla diagonal en las 4 caras laterales
+	for side in [-0.235, 0.235]:
+		var front = _add_box_part(root, Vector3(0.48, 0.06, 0.02), center + Vector3(0, 0, side), frame)
+		front.rotation_degrees.z = 45.0
+		var lateral = _add_box_part(root, Vector3(0.02, 0.06, 0.48), center + Vector3(side, 0, 0), frame)
+		lateral.rotation_degrees.x = 45.0
 
 	root.set_meta("obs_type", "box")
 	root.set_meta("hp", 2)
+
+func _add_box_part(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi = MeshInstance3D.new()
+	var bm = BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
 
 func _process_obstacles(delta: float) -> void:
 	if not is_instance_valid(player) or player.current_hp <= 0: return
@@ -948,6 +972,9 @@ func _hit_box_obstacle(node: Node3D) -> void:
 	tw.tween_property(node, "position", base_pos + Vector3(0.08, 0, 0), 0.04)
 	tw.tween_property(node, "position", base_pos, 0.04)
 
+	# Astillas: pocas por golpe, muchas al romperse
+	_spawn_splinters(node.global_position, 12 if hp <= 0 else 3)
+
 	if hp <= 0:
 		if randf() < OBS_BOX_HEAL_CHANCE:
 			_spawn_food(node.global_position)
@@ -956,6 +983,31 @@ func _hit_box_obstacle(node: Node3D) -> void:
 		_obstacle_nodes.erase(node)
 	else:
 		SoundManager.play_hit()
+
+func _spawn_splinters(pos: Vector3, amount: int) -> void:
+	var wood = PS2Materials.make_flat_mat(Color(0.55, 0.36, 0.15), 0.85)
+	for i in range(amount):
+		var start = pos + Vector3(0, 0.3, 0)
+		var chip = _add_box_part(_room_props, Vector3(randf_range(0.10, 0.22), 0.04, 0.05), start, wood)
+		chip.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+
+		var ang = randf() * TAU
+		var dist = randf_range(0.4, 1.2)
+		var end = pos + Vector3(cos(ang) * dist, 0.03, sin(ang) * dist)
+
+		# Movimiento horizontal y giro
+		var tw = chip.create_tween().set_parallel(true)
+		tw.tween_property(chip, "position:x", end.x, 0.45)
+		tw.tween_property(chip, "position:z", end.z, 0.45)
+		tw.tween_property(chip, "rotation", Vector3(0, randf() * TAU, 0), 0.45)
+
+		# Arco: sube y cae, se queda un ratito y desaparece
+		var tw_y = chip.create_tween()
+		tw_y.tween_property(chip, "position:y", start.y + randf_range(0.2, 0.7), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_y.tween_property(chip, "position:y", end.y, 0.27).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_y.tween_interval(0.6)
+		tw_y.tween_property(chip, "scale", Vector3.ZERO, 0.2)
+		tw_y.tween_callback(chip.queue_free)
 
 func _spawn_food(pos: Vector3) -> void:
 	var root = Node3D.new()
