@@ -793,23 +793,50 @@ func _spawn_tnt(pos: Vector3) -> void:
 	_room_props.add_child(root)
 	_obstacle_nodes.append(root)
 
-	# Visual: caja roja con mecha
-	var body_mi = MeshInstance3D.new()
-	var bm = BoxMesh.new(); bm.size = Vector3(0.55, 0.55, 0.55)
-	body_mi.mesh = bm
-	body_mi.material_override = PS2Materials.make_flat_mat(Color(0.72, 0.08, 0.08), 0.6)
-	body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	body_mi.position = Vector3(0, 0.28, 0)
-	root.add_child(body_mi)
+	# Visual: bloque de dinamita con franja, letras, cartuchos y mecha con chispa
+	root.scale = Vector3.ONE * 1.5
+	var red = PS2Materials.make_flat_mat(Color(0.75, 0.08, 0.07), 0.7)
+	var dark = PS2Materials.make_flat_mat(Color(0.35, 0.03, 0.03), 0.8)
+	var white = PS2Materials.make_flat_mat(Color(0.92, 0.88, 0.78), 0.9)
+	var rope = PS2Materials.make_flat_mat(Color(0.18, 0.14, 0.10), 0.9)
 
-	# Mecha (cilindro)
-	var fuse_mi = MeshInstance3D.new()
-	var fm = CylinderMesh.new(); fm.top_radius = 0.03; fm.bottom_radius = 0.03; fm.height = 0.22
-	fuse_mi.mesh = fm
-	fuse_mi.material_override = PS2Materials.make_flat_mat(Color(0.5, 0.4, 0.2), 0.9)
-	fuse_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fuse_mi.position = Vector3(0, 0.66, 0)
-	root.add_child(fuse_mi)
+	_add_box_part(root, Vector3(0.56, 0.52, 0.56), Vector3(0, 0.29, 0), red)
+	_add_box_part(root, Vector3(0.60, 0.07, 0.60), Vector3(0, 0.04, 0), dark)
+	_add_box_part(root, Vector3(0.60, 0.07, 0.60), Vector3(0, 0.53, 0), dark)
+	_add_box_part(root, Vector3(0.58, 0.22, 0.58), Vector3(0, 0.29, 0), white)
+
+	# Letras en las 4 caras
+	for i in range(4):
+		var label = Label3D.new()
+		label.text = "TNT"
+		label.font_size = 64
+		label.pixel_size = 0.003
+		label.outline_size = 8
+		label.modulate = Color(0.08, 0.05, 0.05)
+		label.outline_modulate = Color(0.08, 0.05, 0.05)
+		var ang = i * TAU / 4.0
+		label.position = Vector3(sin(ang) * 0.297, 0.29, cos(ang) * 0.297)
+		label.rotation.y = ang
+		root.add_child(label)
+
+	# Puntas de los cartuchos arriba
+	for x in [-0.15, 0.15]:
+		for z in [-0.15, 0.15]:
+			_add_box_part(root, Vector3(0.17, 0.09, 0.17), Vector3(x, 0.60, z), red)
+			_add_box_part(root, Vector3(0.07, 0.02, 0.07), Vector3(x, 0.655, z), white)
+
+	# Mecha doblada
+	_add_box_part(root, Vector3(0.05, 0.18, 0.05), Vector3(0, 0.65, 0), rope)
+	_add_box_part(root, Vector3(0.12, 0.05, 0.05), Vector3(0.05, 0.75, 0), rope)
+
+	# Chispa que parpadea
+	var spark = _add_box_part(root, Vector3(0.09, 0.09, 0.09), Vector3(0.13, 0.76, 0),
+		PS2Materials.make_unshaded_unique(Color(1.0, 0.75, 0.15), false))
+	var tw = spark.create_tween().set_loops()
+	tw.tween_property(spark, "scale", Vector3.ONE * 1.6, 0.12)
+	tw.parallel().tween_property(spark, "rotation:y", PI / 2.0, 0.12)
+	tw.tween_property(spark, "scale", Vector3.ONE * 0.6, 0.12)
+	tw.parallel().tween_property(spark, "rotation:y", 0.0, 0.12)
 
 	# Metadata para identificarlo
 	root.set_meta("obs_type", "tnt")
@@ -896,7 +923,7 @@ func _process_obstacles(delta: float) -> void:
 				if is_instance_valid(bullets_container):
 					for b in bullets_container.get_children():
 						# Distancia solo en el piso: las balas vuelan a 0.78 de altura
-						if is_instance_valid(b) and Vector2(b.global_position.x - node.global_position.x, b.global_position.z - node.global_position.z).length() < 0.6:
+						if b is Bullet and Vector2(b.global_position.x - node.global_position.x, b.global_position.z - node.global_position.z).length() < 0.65:
 							node.set_meta("exploded", true)
 							_explode_tnt(node)
 							break
@@ -914,7 +941,7 @@ func _process_obstacles(delta: float) -> void:
 				# Las cajas se rompen al recibir balas
 				if is_instance_valid(bullets_container):
 					for b in bullets_container.get_children():
-						if not is_instance_valid(b) or b.is_enemy or b.is_popping: continue
+						if not (b is Bullet) or b.is_enemy or b.is_popping: continue
 						if Vector2(b.global_position.x - node.global_position.x, b.global_position.z - node.global_position.z).length() < 0.65:
 							_hit_box_obstacle(node)
 							if b.pierce_left <= 0:
@@ -951,8 +978,8 @@ func _explode_tnt(node: Node3D) -> void:
 	flash.mesh = sm
 	flash.material_override = PS2Materials.make_unshaded_unique(Color(1.0, 0.55, 0.1, 0.9), true)
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flash.global_position = epos + Vector3(0, 0.5, 0)
 	_room_props.add_child(flash)
+	flash.global_position = epos + Vector3(0, 0.5, 0)
 	var tw = flash.create_tween()
 	tw.tween_property(flash, "scale", Vector3(OBS_TNT_RADIUS * 2, OBS_TNT_RADIUS * 2, OBS_TNT_RADIUS * 2), 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(flash.material_override, "albedo_color:a", 0.0, 0.22)
@@ -2094,9 +2121,9 @@ func _boot_warmup_and_open() -> void:
 	var bm = BoxMesh.new(); bm.size = Vector3(1, 1, 1)
 	beacon_mi.mesh = bm
 	beacon_mi.material_override = PS2Materials.make_unshaded_unique(Color(0.95, 0.78, 0.28, 0.55), true)
+	warmup_3d.add_child(beacon_mi)
 	if is_instance_valid(player) and is_instance_valid(player.camera):
 		beacon_mi.global_position = player.camera.global_position + player.camera.global_transform.basis.z * -3.0
-	warmup_3d.add_child(beacon_mi)
 
 	await get_tree().process_frame
 	if not is_inside_tree(): return

@@ -492,8 +492,7 @@ func _build_cartel_viewport() -> void:
 	vp.world_3d = world
 
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 0.4, 2.5)
-	cam.look_at(Vector3(0, 0.4, 0), Vector3.UP)
+	cam.look_at_from_position(Vector3(0, 0.4, 2.5), Vector3(0, 0.4, 0), Vector3.UP)
 	cam.fov = 40.0
 	vp.add_child(cam)
 

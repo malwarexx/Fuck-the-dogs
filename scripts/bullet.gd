@@ -583,6 +583,9 @@ func _find_nearest_enemy() -> Node3D:
 
 func _on_body_entered(body: Node3D) -> void:
 	if is_enemy:
+		# Si el jugador está saltando, la bala sigue de largo
+		if body.is_in_group("player") and body.has_method("is_airborne") and body.is_airborne():
+			return
 		if body.is_in_group("player") and body.has_method("absorb_enemy_bullet") and body.absorb_enemy_bullet():
 			despawn()
 		elif body.is_in_group("player") and body.has_method("try_diamond_block"):
