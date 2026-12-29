@@ -29,6 +29,29 @@ static func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot: 
 	parent.add_child(mi)
 	return mi
 
+static var _cache: Dictionary = {}
+
+# Fusiona las piezas en una sola malla (una superficie por material): misma forma, muchas menos llamadas de dibujo
+static func _merge(parts: Array) -> ArrayMesh:
+	var tools: Dictionary = {}
+	for p in parts:
+		var mat: Material = p.material_override
+		if not tools.has(mat):
+			tools[mat] = SurfaceTool.new()
+		tools[mat].append_from(p.mesh, 0, p.transform)
+	var mesh = ArrayMesh.new()
+	for mat in tools:
+		tools[mat].commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	return mesh
+
+static func _instance(parent: Node3D, mesh: Mesh) -> MeshInstance3D:
+	var mi = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
 static func apply(kind: String, rig: Dictionary) -> void:
 	if not kind in ["enemy_archer", "enemy_sword", "enemy_charger", "enemy_mage", "enemy_bomber"]:
 		return
@@ -36,6 +59,10 @@ static func apply(kind: String, rig: Dictionary) -> void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
+
+	if _cache.has(kind):
+		_attach(kind, rig)
+		return
 
 	var black = _mat(Color(0.05, 0.03, 0.06), 0.0)
 	var bone = _mat(Color(0.90, 0.86, 0.72))
@@ -121,16 +148,35 @@ static func apply(kind: String, rig: Dictionary) -> void:
 
 	var leg_mesh = BoxMesh.new()
 	leg_mesh.size = leg_size
-	for key in ["leg_fl", "leg_fr", "leg_bl", "leg_br"]:
-		rig[key].mesh = leg_mesh
-		rig[key].material_override = leg_mat
-		rig[key].visible = kind != "enemy_mage"
+	var extras: Array = []
+	for child in body.get_children():
+		if child != torso:
+			extras.append(child)
+	_cache[kind] = {
+		"torso": torso.mesh, "torso_xf": torso.transform, "extras": _merge(extras),
+		"main": main, "leg_mesh": leg_mesh, "leg_mat": leg_mat,
+	}
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	_attach(kind, rig)
 
+static func _attach(kind: String, rig: Dictionary) -> void:
+	var data: Dictionary = _cache[kind]
+	var body: Node3D = rig["body"]
+	var torso = _instance(body, data["torso"])
+	torso.transform = data["torso_xf"]
+	torso.material_override = data["main"]
+	_instance(body, data["extras"])
+	for key in ["leg_fl", "leg_fr", "leg_bl", "leg_br"]:
+		rig[key].mesh = data["leg_mesh"]
+		rig[key].material_override = data["leg_mat"]
+		rig[key].visible = kind != "enemy_mage"
 	var tail = Node3D.new()
 	body.add_child(tail)
 	rig["tail"] = tail
 	rig["torso"] = torso
-	rig["body_mat"] = main
+	rig["body_mat"] = data["main"]
 
 static func _sphere(radius: float) -> SphereMesh:
 	var mesh = SphereMesh.new()
@@ -144,6 +190,9 @@ static func _sphere(radius: float) -> SphereMesh:
 static func decorate_bullet(bullet: Node3D, type: String) -> Node3D:
 	var deco = Node3D.new()
 	bullet.add_child(deco)
+	if _cache.has(type):
+		_instance(deco, _cache[type])
+		return deco
 	if type == "arrow":   # espina
 		var green = _mat(Color(0.35, 0.95, 0.25), 1.2)
 		_cone(deco, 0.13, 0.65, Vector3(0, 0, -0.12), green, Vector3(-90, 0, 0))
@@ -161,4 +210,10 @@ static func decorate_bullet(bullet: Node3D, type: String) -> Node3D:
 	for i in range(3):
 		var s = 0.11 - i * 0.03
 		_box(deco, Vector3(s, s, s), Vector3(0, 0, 0.42 + i * 0.22), _mat(Color(1.0, 0.5, 0.9) if type == "mage_orb" else Color(0.6, 1.0, 0.3), 1.0))
+	var parts: Array = deco.get_children()
+	_cache[type] = _merge(parts)
+	for p in parts:
+		deco.remove_child(p)
+		p.queue_free()
+	_instance(deco, _cache[type])
 	return deco
