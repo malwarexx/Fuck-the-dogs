@@ -24,6 +24,7 @@ const CHARACTERS = {
 	"cat":     {"name": "GATO GUERRERO",  "desc": "Gato de la guitarra profana. 4 armas y reliquias."},
 	"pelu":    {"name": "PELU",           "desc": "Gata calico esponjosa. Bolas de pelo lentas; cada 3er ataque muerde más fuerte."},
 	"negro":   {"name": "NEGRO",          "desc": "Gato negro de las sombras. Zarpazo cuerpo a cuerpo; cada 3er golpe lanza una media luna."},
+	"mago":    {"name": "MICHI MAGO", "desc": "Dibuja runas en su grimorio y combínalas."},
 	"diamond": {"name": "DIAMOND", "desc": "Gato acorazado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
 }
 static var selected_character: String = "cat"
@@ -656,6 +657,14 @@ func _ready() -> void:
 		shoot_timer.wait_time = shoot_cooldown
 		call_deferred("_negro_build_claw_sweep")
 		weapon_changed.emit("", [])
+	elif character_id == "mago":
+		weapon_pivot.visible = false
+		shoot_cooldown = 0.45
+		shoot_timer.wait_time = shoot_cooldown
+		_mage_book = preload("res://scripts/rune_book.gd").new()
+		_mage_book.player = self
+		add_child(_mage_book)
+		weapon_changed.emit("", [])
 	elif character_id == "diamond":
 		weapon_pivot.visible = false
 		shoot_cooldown = DIA_SLASH_CD
@@ -686,7 +695,7 @@ func _ready() -> void:
 		camera.look_at(global_position + Vector3(0, 0.6, 0), Vector3.UP)
 
 func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
-	if character_id in ["pelu","negro","diamond"] or not WEAPON_DEFS.has(weapon_id):
+	if character_id in ["pelu","negro","diamond","mago"] or not WEAPON_DEFS.has(weapon_id):
 		return
 	if not (weapon_id in unlocked_weapons):
 		unlocked_weapons.append(weapon_id)
@@ -696,7 +705,7 @@ func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
 		weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func equip_weapon(weapon_id: String) -> void:
-	if character_id in ["pelu","negro","diamond"] or not WEAPON_DEFS.has(weapon_id):
+	if character_id in ["pelu","negro","diamond","mago"] or not WEAPON_DEFS.has(weapon_id):
 		return
 	current_weapon = weapon_id
 	for c in weapon_pivot.get_children():
@@ -713,7 +722,7 @@ func equip_weapon(weapon_id: String) -> void:
 	weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func cycle_weapon() -> void:
-	if character_id in ["pelu","negro","diamond"] or unlocked_weapons.size() <= 1:
+	if character_id in ["pelu","negro","diamond","mago"] or unlocked_weapons.size() <= 1:
 		return
 	var idx = unlocked_weapons.find(current_weapon)
 	equip_weapon(unlocked_weapons[(idx + 1) % unlocked_weapons.size()])
@@ -773,7 +782,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			# aunque el jugador haya reasignado la tecla de dash/especial.
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			_pelu_start_sleep()
-		elif Controls.matches_event("dash", event):
+		elif Controls.matches_event("dash", event) and not (character_id == "mago" and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT):
 			# Click derecho: acción "Dash / Especial cargado". Si hay especial listo
 			# (pelu/cat/negro) se ejecuta; si no, dash normal (diamond salta).
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
@@ -839,6 +848,7 @@ func _process(delta: float) -> void:
 		return
 
 	_aim_world = _get_mouse_ground_pos()
+	mage_force_time = maxf(0.0, mage_force_time - delta)
 	var to_mouse = _aim_world - global_position
 	to_mouse.y = 0.0
 	if to_mouse.length_squared() > 0.01:
@@ -930,6 +940,10 @@ func _process(delta: float) -> void:
 			_shoot_pelu()
 		elif character_id == "negro":
 			_shoot_negro()
+		elif character_id == "mago":
+			_mage_book.cast()
+			can_shoot = false
+			shoot_timer.start()
 		elif character_id == "diamond":
 			if not _dia_blocking:
 				_dia_swing_sword()
@@ -3023,8 +3037,33 @@ func _shoot() -> void:
 func _on_shoot_timer_timeout() -> void:
 	can_shoot = true
 
+var _mage_book: CanvasLayer = null
+var mage_shield: bool = false
+var mage_force_time: float = 0.0
+
+# Efectos de las zonas de runas
+func mage_buff(kind: String) -> void:
+	match kind:
+		"heal":
+			if current_hp > 0 and hp_exact < max_hp:
+				hp_exact = minf(float(max_hp), hp_exact + 1.0)
+				current_hp = int(floor(hp_exact))
+				hp_changed.emit(current_hp, max_hp)
+				hp_precise_changed.emit(hp_exact, max_hp)
+		"shield":
+			mage_shield = true
+		"force":
+			mage_force_time = 6.0
+
 func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = null) -> void:
 	if is_invulnerable or _pelu_sleeping or current_hp <= 0:
+		return
+	# Escudo de runa: aguanta un golpe
+	if mage_shield:
+		mage_shield = false
+		is_invulnerable = true
+		invuln_timer = invuln_duration
+		SoundManager.play_hit()
 		return
 	# Espinas (modificador de Diamond): castiga a atacantes cuerpo a cuerpo cercanos.
 	if character_id == "diamond" and _dia_thorns and is_instance_valid(attacker) and attacker.has_method("take_damage"):

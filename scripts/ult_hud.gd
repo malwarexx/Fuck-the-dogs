@@ -92,7 +92,9 @@ func _read_charge() -> void:
 		"negro":
 			_ratio = float(player.negro_hakai_charge) / player.NEGRO_HAKAI_CHARGE_MAX
 			_active = player._negro_hakai_active
-		_:
+		"mago":
+			_ratio = 0.0
+		"diamond":
 			_ratio = 1.0   # Diamond no tiene carga: siempre listo
 			_active = player._dia_bow_t >= 0.0
 
@@ -119,6 +121,10 @@ func _draw() -> void:
 		return
 	var id: String = player.character_id
 	var s: Dictionary = STYLES.get(id, STYLES["cat"])
+	if id == "mago":   # el mago usa el libro, aquí solo su retrato
+		draw_rect(Rect2(0, 0, 100, 100), Color(0.06, 0.04, 0.10, 0.92))
+		draw_rect(Rect2(0, 0, 100, 100), Color(0.72, 0.48, 1.0), false, 4.0)
+		return
 	var a: Color = s["a"]
 	var b: Color = s["b"]
 	var full = _ratio >= 1.0 or _active

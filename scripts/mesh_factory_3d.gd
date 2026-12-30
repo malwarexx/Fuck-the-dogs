@@ -1117,6 +1117,7 @@ static func _build_negro_rig() -> Dictionary:
 static func build_cat_rig(character_id: String = "cat") -> Dictionary:
 	match character_id:
 		"diamond": return _build_diamond_rig()
+		"mago": return load("res://scripts/mage_cat.gd").build_rig()
 		"pelu": return _build_pelu_rig()
 		"negro": return _build_negro_rig()
 		_: return _build_cat_rig()

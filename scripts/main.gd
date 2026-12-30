@@ -368,6 +368,9 @@ func _on_player_weapon_changed(weapon_id: String, unlocked: Array) -> void:
 	if is_instance_valid(player) and player.character_id == "pelu":
 		_weapon_label.text = "PELU CALICO: BOLAS DE PELO  •  45 ACERTADOS + [CLICK DERECHO] = MORDIDAZO ENORME"
 		return
+	if is_instance_valid(player) and player.character_id == "mago":
+		_weapon_label.text = ""   # el grimorio ya lo explica
+		return
 	if is_instance_valid(player) and player.character_id == "negro":
 		_weapon_label.text = "NEGRO: ZARPAZO C2C  •  Cada 3er golpe: ONDA MEDIA LUNA  •  50 hits + [CLICK DERECHO] = HAKAI"
 		return

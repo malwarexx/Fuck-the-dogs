@@ -20,7 +20,7 @@ const CREAM: Color = Color(0.95, 0.91, 0.84)
 const DIM: Color = Color(0.64, 0.60, 0.64)
 const CYAN: Color = Color(0.38, 0.84, 1.0)
 
-const CHAR_ORDER: Array[String] = ["cat", "pelu", "negro", "diamond"]
+const CHAR_ORDER: Array[String] = ["cat", "pelu", "negro", "diamond", "mago"]
 
 # Panel derecho de personajes (coordenadas base 1024x768)
 const PANEL_RECT: Rect2 = Rect2(716.0, 100.0, 292.0, 606.0)
@@ -28,6 +28,18 @@ const PANEL_RECT: Rect2 = Rect2(716.0, 100.0, 292.0, 606.0)
 const MODAL_RECT: Rect2 = Rect2(116.0, 126.0, 792.0, 512.0)
 
 const CHAR_INFO: Dictionary = {
+	"mago": {
+		"short": "MAGO",
+		"name": "MICHI MAGO",
+		"role": "Hechicero orejón",
+		"accent": Color(0.72, 0.48, 1.0),
+		"desc": "Michi café con manchitas y sombrero de mago. Dibuja runas en su grimorio y combina hasta dos.",
+		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
+		"abilities": [
+			{"key": "CLICK DER", "title": "Dibujar runa", "desc": "Triángulo daño, círculo cura, V escudo, Z fuerza, raya vertical poder."},
+			{"key": "CLICK IZQ", "title": "Lanzar", "desc": "Orbes teledirigidos de 3 de daño o una zona de buffs a tus pies."},
+		],
+	},
 	"cat": {
 		"short": "GATILLO",
 		"name": "GATILLO GUERRERO",
@@ -801,12 +813,12 @@ func _build_chars_section() -> void:
 		card.accent = info["accent"]
 		card.stats = info["stats"]
 		card.position = Vector2(24.0, cy)
-		card.size = Vector2(286.0, 118.0)
+		card.size = Vector2(286.0, 112.0)
 		card.pressed.connect(_on_card_pressed.bind(id))
 		card.mouse_entered.connect(_on_card_hover.bind(id))
 		sec.add_child(card)
 		_cards.append(card)
-		cy += 128.0
+		cy += 116.0
 
 	# CTA principal + volver (dentro del panel derecho)
 	_cta_btn = _PillButton.new()
