@@ -17,7 +17,7 @@ static func hit(target: Node3D, squash_node: Node3D, strong: bool) -> void:
 		return
 	target.set_meta("juice_ms", now)
 	_squash(squash_node, strong)
-	_burst(target.get_parent(), target.global_position + Vector3(0, 0.75, 0), strong)
+	_burst(tree.current_scene, target.global_position + Vector3(0, 0.75, 0), strong)
 	_shake(tree, 0.20 if strong else 0.07)
 	_hitstop(tree, 0.085 if strong else 0.035)
 

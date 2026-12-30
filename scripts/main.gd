@@ -1318,8 +1318,8 @@ func _on_enemy_died(_enemy: Node3D) -> void:
 	if not is_boss_wave:
 		var living = 0
 		for e in enemies_container.get_children():
-			if not is_instance_valid(e) or e.is_queued_for_deletion():
-				continue
+			if not is_instance_valid(e) or e.is_queued_for_deletion() or not e.is_in_group("enemies"):
+				continue   # solo enemigos, no efectos
 			# Contar solo enemigos que siguen vivos
 			var is_dead = ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying)
 			if not is_dead:
@@ -2238,12 +2238,12 @@ func _boot_warmup_and_open() -> void:
 	if not is_inside_tree(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
+	if SoundManager.play_dungeon_music():
+		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
 	_do_iris_open()
 
 func _do_iris_open() -> void:
 	set_meta("booted", true)   # avisa a la pantalla de carga que ya puede irse
-	if SoundManager.play_dungeon_music():
-		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
 	if not is_instance_valid(_iris_overlay): return
 	var tw = create_tween()
 	tw.tween_method(func(r: float): _iris_overlay.set_radius(r),

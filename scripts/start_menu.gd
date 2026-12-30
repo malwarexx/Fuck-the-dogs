@@ -143,6 +143,9 @@ func _ready() -> void:
 	_build_ui()
 	_build_cartel_viewport()   # pre-crear invisible para evitar lag al aparecer
 	_ui_ready = true
+	# al volver de la partida la música está parada o es otra: poner la del menú
+	if not SoundManager.is_music_playing():
+		SoundManager.play_menu_music()
 	var initial: String = Player.selected_character if Player.CHARACTERS.has(Player.selected_character) else "cat"
 	_selected_char = initial
 	_refresh_char_ui()
