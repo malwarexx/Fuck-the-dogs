@@ -171,9 +171,9 @@ func _draw() -> void:
 	var title: String = s["name"]
 	var info = ""
 	if _active:
-		info = "Zzz..." if id == "pelu" else ("x%d  CLICK DER" % player.dia_apples if id == "diamond" else "ACTIVO")
+		info = "Zzz..." if id == "pelu" else ("x%d  [%s]" % [player.dia_apples, Controls.binding_name("special")] if id == "diamond" else "ACTIVO")
 	elif full:
-		info = "¡LISTO! CLICK DER" if id == "diamond" else "¡LISTO!"
+		info = "¡LISTO! [%s]" % Controls.binding_name("special") if id == "diamond" else "¡LISTO!"
 	elif id == "diamond":
 		info = "%d / %d golpes" % [player.dia_hits, player.DIA_ULT_HITS]
 	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)

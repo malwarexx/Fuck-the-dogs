@@ -157,11 +157,12 @@ static func style_sword(sword: Node3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _sword_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# hoja en vertical: el filo mira arriba y abajo (según cómo se sostiene en la mano)
 	var along := Vector3(-0.565, 0.803, -0.187).normalized()
-	var flat := Vector3(0.099, -0.187, -0.977)
-	flat = (flat - along * flat.dot(along)).normalized()
-	flat = flat.rotated(along, deg_to_rad(65.0))
-	mi.transform = Transform3D(Basis(along.cross(flat), along, flat).scaled_local(Vector3.ONE * 1.3), Vector3(-0.093, -0.097, -0.011))
+	var held := Basis.from_euler(Vector3(deg_to_rad(7.0), deg_to_rad(90.0), deg_to_rad(45.0)))
+	var up := held.inverse() * Vector3.UP
+	var width := (up - along * up.dot(along)).normalized()
+	mi.transform = Transform3D(Basis(width, along, width.cross(along)).scaled_local(Vector3.ONE * 1.3), Vector3(-0.093, -0.097, -0.011))
 	sword.add_child(mi)
 
 # Barrido estilo Minecraft (píxeles gruesos blancos y grises) con cola dark fantasy.

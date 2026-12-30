@@ -867,9 +867,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			# (pelu/cat/negro) se ejecuta; si no, dash normal (diamond salta).
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "diamond" and dia_ult_reserved():
-				_dia_ult_press()
-			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
+			if character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
 			elif character_id == "cat" and cat_laser_charge >= CAT_LASER_CHARGE_MAX and not _cat_laser_active:
 				_cat_start_laser()
@@ -1371,7 +1369,7 @@ func _dia_start_jump() -> void:
 func _dia_process_jump(delta: float) -> void:
 	_dia_dodge_cd = maxf(0.0, _dia_dodge_cd - delta)
 	if not _dia_jump_active:
-		if Controls.is_pressed("dash_key") or (Controls.is_pressed("dash") and not dia_ult_reserved()):
+		if Controls.is_pressed("dash_key") or Controls.is_pressed("dash"):
 			_dia_start_jump()   # mantener pulsado = seguir saltando
 		else:
 			return
@@ -2654,7 +2652,7 @@ func _dia_swing_sword() -> void:
 	visuals.rotation.y = _dia_swing_yaw
 	_dia_start_sweep(_dia_swing_yaw)
 	if is_instance_valid(_dia_sweep_mi):
-		_dia_sweep_mi.scale = Vector3.ONE * ((DIA_SLASH_RANGE + _dia_sweep_bonus) / 0.49)
+		_dia_sweep_mi.scale = Vector3.ONE * ((DIA_SLASH_RANGE + _dia_sweep_bonus) * 0.93 / 0.49)
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, DIA_SLASH_RANGE + _dia_sweep_bonus, DIA_SLASH_MIN_DOT)
 
 	# Aplicar daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o y retroceso a enemigos en rango
