@@ -29,15 +29,15 @@ const MODAL_RECT: Rect2 = Rect2(116.0, 126.0, 792.0, 512.0)
 
 const CHAR_INFO: Dictionary = {
 	"mago": {
-		"short": "MAGO",
-		"name": "MICHI MAGO",
+		"short": "CHOCOLATE",
+		"name": "CHOCOLATE",
 		"role": "Hechicero orejón",
 		"accent": Color(0.72, 0.48, 1.0),
-		"desc": "Michi café con manchitas y sombrero de mago. Dibuja runas en su grimorio y combina hasta dos.",
+		"desc": "Michi mago color chocolate. Solo ataca con las runas de su grimorio y combina hasta dos.",
 		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
 		"abilities": [
-			{"key": "CLICK DER", "title": "Dibujar runa", "desc": "Triángulo daño, círculo cura, V escudo, Z fuerza, raya vertical poder."},
-			{"key": "CLICK IZQ", "title": "Lanzar", "desc": "Orbes teledirigidos de 3 de daño o una zona de buffs a tus pies."},
+			{"key": "CLICK DER", "title": "Dibujar runa", "desc": "Estrella, corazón, reloj de arena, corona, espiral e infinito."},
+			{"key": "CLICK IZQ", "title": "Lanzar", "desc": "Orbes con varias cargas o un círculo que te sigue."},
 		],
 	},
 	"cat": {

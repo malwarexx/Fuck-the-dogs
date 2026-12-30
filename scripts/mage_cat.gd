@@ -1,5 +1,5 @@
 extends RefCounted
-# Modelo del Michi Mago: café claro con manchas, orejotas, ojazos, sombrero y libro.
+# Modelo de Chocolate: café con manchas, orejotas, ojazos, sombrero y libro.
 
 static func _mat(c: Color, glow: float = 0.18) -> StandardMaterial3D:
 	return PS2Materials.make_flat_mat(c, 0.9, 0.0, c, glow)
@@ -35,9 +35,9 @@ static func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 	return n
 
 static func build_rig() -> Dictionary:
-	var fur = _mat(Color(0.82, 0.62, 0.38))
-	var cream = _mat(Color(0.96, 0.85, 0.66))
-	var spot = _mat(Color(0.30, 0.17, 0.08), 0.08)
+	var fur = _mat(Color(0.40, 0.24, 0.13), 0.05)
+	var cream = _mat(Color(0.72, 0.54, 0.36), 0.06)
+	var spot = _mat(Color(0.14, 0.07, 0.03), 0.03)
 	var black = _mat(Color(0.04, 0.03, 0.03), 0.0)
 	var white = _mat(Color(1, 1, 1), 0.9)
 	var pink = _mat(Color(0.85, 0.45, 0.45))

@@ -693,11 +693,13 @@ static func _build_diamond_rig() -> Dictionary:
 	var cape_p2 = Node3D.new(); cape_p2.name = "CapeSeg2"; cape_p2.position = Vector3(0, -0.10, 0); cape_p1.add_child(cape_p2)
 	var cape_p3 = Node3D.new(); cape_p3.name = "CapeSeg3"; cape_p3.position = Vector3(0, -0.10, 0); cape_p2.add_child(cape_p3)
 
-	return {
+	var rig := {
 		"root": root, "body": body, "head": head, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape_p1, "cape_s2": cape_p2, "cape_s3": cape_p3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail_pivot, "eyes": eye_mi,
 	}
+	load("res://scripts/dia_style.gd").apply(rig)
+	return rig
 
 # ==============================================================================
 # CAT: Gato Guerrero gótico (pelaje índigo, peto claro, bufanda y capa rojas,

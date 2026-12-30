@@ -24,7 +24,7 @@ const CHARACTERS = {
 	"cat":     {"name": "GATO GUERRERO",  "desc": "Gato de la guitarra profana. 4 armas y reliquias."},
 	"pelu":    {"name": "PELU",           "desc": "Gata calico esponjosa. Bolas de pelo lentas; cada 3er ataque muerde más fuerte."},
 	"negro":   {"name": "NEGRO",          "desc": "Gato negro de las sombras. Zarpazo cuerpo a cuerpo; cada 3er golpe lanza una media luna."},
-	"mago":    {"name": "MICHI MAGO", "desc": "Dibuja runas en su grimorio y combínalas."},
+	"mago":    {"name": "CHOCOLATE", "desc": "Dibuja runas en su grimorio y combínalas."},
 	"diamond": {"name": "DIAMOND", "desc": "Gato acorazado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
 }
 static var selected_character: String = "cat"
@@ -2389,6 +2389,7 @@ func _dia_build_sword() -> void:
 	if not is_instance_valid(_dia_sword_node):
 		return
 	_dia_sword_node.name = "DiaSword"
+	preload("res://scripts/dia_style.gd").style_sword(_dia_sword_node)
 	_dia_sword_node.position = Vector3(0.0, -0.47, 0.15)
 	_dia_sword_node.rotation_degrees = Vector3(7, 90, 45)
 	var arm_mount: Node3D = _cat_rig.get("arm_r")
@@ -2649,7 +2650,7 @@ func _dia_update_block_pose(delta: float) -> void:
 # ==============================================================================
 func _dia_build_sweep_visual() -> void:
 	if _dia_sweep_tex == null:
-		_dia_sweep_tex = _dia_make_sweep_texture()
+		_dia_sweep_tex = preload("res://scripts/dia_style.gd").sweep_texture(DIA_SWEEP_CELL * 2, DIA_SWEEP_FRAMES)
 	if _dia_sweep_mat == null:
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode     = BaseMaterial3D.SHADING_MODE_UNSHADED

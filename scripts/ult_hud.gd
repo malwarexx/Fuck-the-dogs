@@ -136,7 +136,7 @@ func _draw() -> void:
 	draw_rect(frame, a.lerp(b, pulse) if full else a.darkened(0.35), false, 4.0)
 
 	# barra
-	var bar = Rect2(112, 52, 270, 26)
+	var bar = Rect2(112, 56, 170, 18)
 	draw_rect(bar.grow(4), Color(0.02, 0.01, 0.04, 0.95))
 	draw_rect(bar, a.darkened(0.8))
 	var w = bar.size.x * _shown
@@ -169,11 +169,11 @@ func _draw() -> void:
 
 	var font = ThemeDB.fallback_font
 	var title: String = s["name"]
-	var info = "%d%%" % int(_ratio * 100.0)
+	var info = ""
 	if _active:
 		info = "Zzz..." if id == "pelu" else "ACTIVO"
 	elif full:
-		info = "¡LISTO!" if id == "diamond" else "¡LISTO! CLICK DER"
+		info = "¡LISTO!"
 	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)
 	draw_string(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, b)
 	draw_string_outline(font, Vector2(112, 98), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)

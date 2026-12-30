@@ -33,18 +33,18 @@ static func make_bow() -> Node3D:
 		for x in 8:
 			var ch: String = art[y][x]
 			if ch != ".":
-				_box(bow, Vector3(0.07, 0.12, 0.12), Vector3(0, (3.5 - y) * 0.12, (x - 3.5) * 0.12), Color(0.55, 0.35, 0.14) if ch == "B" else Color(0.92, 0.92, 0.92))
+				_box(bow, Vector3(0.07, 0.12, 0.12), Vector3(0, (3.5 - y) * 0.12, (x - 3.5) * 0.12), Color(0.17, 0.10, 0.20) if ch == "B" else Color(0.40, 0.95, 1.0))
 	return bow
 
 # Flecha grande que apunta hacia +Z
 static func make_arrow() -> Node3D:
 	var a := Node3D.new()
-	_box(a, Vector3(0.10, 0.10, 1.10), Vector3.ZERO, Color(0.55, 0.38, 0.18))
+	_box(a, Vector3(0.10, 0.10, 1.10), Vector3.ZERO, Color(0.13, 0.10, 0.18))
 	for i in 3:
 		var w := 0.34 - i * 0.11
-		_box(a, Vector3(w, 0.11, 0.13), Vector3(0, 0, 0.55 + i * 0.12), Color(0.72, 0.74, 0.78))
+		_box(a, Vector3(w, 0.11, 0.13), Vector3(0, 0, 0.55 + i * 0.12), Color(0.45, 0.95, 1.0))
 	for i in 3:
-		_box(a, Vector3(0.34, 0.06, 0.11), Vector3(0, 0, -0.36 - i * 0.11), Color(0.95, 0.95, 0.95))
+		_box(a, Vector3(0.34, 0.06, 0.11), Vector3(0, 0, -0.36 - i * 0.11), Color(0.45, 0.14, 0.62))
 	return a
 
 static func shoot(parent: Node, from: Vector3, aim: Vector3, who: Node3D) -> void:
@@ -84,7 +84,7 @@ static func crit(parent: Node, pos: Vector3) -> void:
 	for i in 18:
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
-		mi.material_override = _star(Color(1.0, 0.95, 0.75) if i % 3 else Color(0.72, 0.55, 0.30))
+		mi.material_override = _star(Color(0.75, 1.0, 1.0) if i % 3 else Color(0.55, 0.25, 0.85))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
 		var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized() * randf_range(2.0, 5.0)

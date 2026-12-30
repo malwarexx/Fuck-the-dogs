@@ -284,6 +284,12 @@ func _setup_dungeon_hud() -> void:
 	var ult_hud = preload("res://scripts/ult_hud.gd").new()
 	ult_hud.player = player
 	hud.add_child(ult_hud)
+	var game_hud = preload("res://scripts/game_hud.gd").new()
+	game_hud.main = self
+	game_hud.ready.connect(func():
+		ult_hud.offset_top = -120.0
+		ult_hud.offset_bottom = -20.0)
+	hud.add_child.call_deferred(game_hud)
 
 	_room_fade = ColorRect.new()
 	_room_fade.color = Color(0.02, 0.015, 0.03, 0.0)

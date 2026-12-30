@@ -1,0 +1,141 @@
+extends RefCounted
+# Aspecto dark fantasy de Diamond: acero obsidiana con vetas de diamante
+
+static var _cache: Dictionary = {}
+
+# textura de placa 16x16: borde remachado, grietas y vetas brillantes
+static func _plate(kind: String) -> StandardMaterial3D:
+	if _cache.has(kind):
+		return _cache[kind]
+	var albedo := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	var glow := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	glow.fill(Color.BLACK)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	var base := Color(0.10, 0.12, 0.17) if kind != "trim" else Color(0.30, 0.24, 0.13)
+	for y in 16:
+		for x in 16:
+			var c := base.lightened(rng.randf() * 0.10).darkened(y * 0.018)
+			if x == 0 or y == 15 or x == 15:
+				c = base.darkened(0.55)
+			elif y == 0 or y == 1:
+				c = base.lightened(0.30)
+			albedo.set_pixel(x, y, c)
+	for p in [Vector2i(2, 3), Vector2i(13, 3), Vector2i(2, 12), Vector2i(13, 12)]:
+		albedo.set_pixelv(p, Color(0.62, 0.60, 0.66))
+	if kind == "armor":
+		var x := 8
+		for y in range(3, 14):
+			x = clampi(x + rng.randi_range(-1, 1), 4, 11)
+			for px in [x, x + (1 if y % 4 == 0 else 0)]:
+				albedo.set_pixel(px, y, Color(0.35, 0.95, 1.0))
+				glow.set_pixel(px, y, Color(0.20, 0.85, 1.0))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(albedo)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.metallic = 0.45
+	m.roughness = 0.45
+	m.emission_enabled = true
+	m.emission = Color.WHITE
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_texture = ImageTexture.create_from_image(glow)
+	m.emission_energy_multiplier = 1.6
+	_cache[kind] = m
+	return m
+
+static func _glow(c: Color) -> Material:
+	return PS2Materials.make_unshaded(c)
+
+static func _add(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+static func _box(size: Vector3) -> BoxMesh:
+	var m := BoxMesh.new()
+	m.size = size
+	return m
+
+static func _spike(radius: float, height: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.bottom_radius = radius
+	m.top_radius = 0.0
+	m.height = height
+	m.radial_segments = 4
+	m.rings = 1
+	return m
+
+static func apply(rig: Dictionary) -> void:
+	var looks := {"Armor": "armor", "Helmet": "dark", "PauldronR": "armor", "Legging": "dark", "Boot": "armor", "ArmorDark": "dark", "BootTrim": "trim", "Belt": "trim"}
+	for mi in rig["root"].find_children("*", "MeshInstance3D", true, false):
+		for key in looks:
+			if String(mi.name).begins_with(key) and (key != "Armor" or not String(mi.name).begins_with("ArmorDark")):
+				mi.material_override = _plate(looks[key])
+	var bone := _plate("trim")
+	var cyan := _glow(Color(0.40, 0.95, 1.0))
+	var eyes: MeshInstance3D = rig["eyes"]
+	eyes.material_override = cyan
+	var head: Node3D = rig["head"]
+	for s in [-1.0, 1.0]:   # cuernos curvos y cresta
+		_add(head, _spike(0.075, 0.24), bone, Vector3(s * 0.27, 0.40, 0.02), Vector3(0, 0, -s * 62))
+		_add(head, _spike(0.048, 0.24), bone, Vector3(s * 0.38, 0.54, 0.02), Vector3(0, 0, -s * 14))
+	for i in 3:
+		_add(head, _spike(0.045, 0.17 - i * 0.03), cyan, Vector3(0, 0.45 - i * 0.02, 0.10 - i * 0.13), Vector3(-20 - i * 12, 0, 0))
+	var body: Node3D = rig["body"]
+	_add(body, _box(Vector3(0.11, 0.11, 0.05)), cyan, Vector3(0, 0.24, 0.135), Vector3(0, 0, 45))
+	_add(body, _box(Vector3(0.17, 0.17, 0.03)), bone, Vector3(0, 0.24, 0.128), Vector3(0, 0, 45))
+	for x in [-0.44, -0.33]:
+		_add(body, _spike(0.05, 0.18), bone, Vector3(x, 0.68, 0.0), Vector3(0, 0, 18))
+	_add(rig["arm_r"], _spike(0.055, 0.20), bone, Vector3(0.09, 0.27, 0.0), Vector3(0, 0, -25))
+	# capa rasgada en los tres tramos que ya se animan
+	var cloth := PS2Materials.make_flat_mat(Color(0.13, 0.04, 0.18), 0.95)
+	var segs := [rig["cape"], rig["cape_s2"], rig["cape_s3"]]
+	for i in 3:
+		_add(segs[i], _box(Vector3(0.52 + i * 0.06, 0.20, 0.025)), cloth, Vector3(0, -0.08, -0.02 * i))
+	for j in 5:
+		_add(segs[2], _box(Vector3(0.09, 0.08 + (j % 2) * 0.09, 0.022)), cloth, Vector3(-0.26 + j * 0.13, -0.21 - (j % 2) * 0.04, -0.04))
+	_add(rig["cape"], _box(Vector3(0.50, 0.05, 0.05)), bone, Vector3(0, 0.02, 0.0))
+
+# tiñe la espada: hoja oscura con brillo de diamante
+static func style_sword(sword: Node3D) -> void:
+	for mi in sword.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var old = mi.get_active_material(i)
+			if old is BaseMaterial3D:
+				var m: BaseMaterial3D = old.duplicate()
+				m.albedo_color = Color(0.55, 0.72, 0.95)
+				m.emission_enabled = true
+				m.emission = Color(0.05, 0.35, 0.55)
+				m.emission_energy_multiplier = 0.7
+				mi.set_surface_override_material(i, m)
+
+# arco de corte: media luna dentada, borde blanco, cuerpo cian y cola violeta
+static func sweep_texture(cell: int, frames: int) -> ImageTexture:
+	var img := Image.create_empty(cell * frames, cell, false, Image.FORMAT_RGBA8)
+	for f in frames:
+		var t := float(f + 1) / frames
+		var head := lerpf(-170.0, -5.0, minf(1.0, t * 1.5))
+		var tail := lerpf(-175.0, -20.0, clampf(t * 1.5 - 0.45, 0.0, 1.0))
+		for y in cell:
+			for x in cell:
+				var v := Vector2(x + 0.5 - cell * 0.5, y + 0.5 - cell * 0.72) / cell
+				var deg := rad_to_deg(v.angle())
+				if deg < tail or deg > head:
+					continue
+				var k := (deg - tail) / maxf(1.0, head - tail)   # 0 cola, 1 punta
+				var outer := 0.47
+				var inner := outer - 0.05 - 0.17 * sin(k * PI * 0.85)
+				var d := v.length() + (0.02 if (x + y) % 3 == 0 else 0.0)
+				if d > outer or d < inner:
+					continue
+				var e := (d - inner) / (outer - inner)
+				var col := Color(0.28, 0.08, 0.45).lerp(Color(0.20, 0.85, 1.0), clampf(e * 1.4, 0.0, 1.0))
+				if e > 0.74:
+					col = Color(0.92, 1.0, 1.0)
+				col.a = clampf(0.25 + k, 0.0, 1.0) * (1.0 - maxf(0.0, t - 0.75) * 2.0)
+				img.set_pixel(f * cell + x, y, col)
+	return ImageTexture.create_from_image(img)
