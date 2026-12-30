@@ -21,6 +21,7 @@ config/icon="res://assets/icons/game_icon.png"
 [autoload]
 
 SoundManager="*res://scripts/sound_manager.gd"
+FontSetup="*res://scripts/font_setup.gd"
 
 [display]
 
@@ -29,6 +30,10 @@ window/size/viewport_height=768
 window/size/mode=2
 window/stretch/mode="canvas_items"
 window/vsync/vsync_mode=0
+
+[gui]
+
+theme/custom_font="res://assets/fonts/cripta_ps2.ttf"
 
 [rendering]
 

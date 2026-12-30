@@ -863,18 +863,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			_pelu_start_sleep()
 		elif Controls.matches_event("dash", event) and not (character_id == "mago" and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT):
-			# Click derecho: acción "Dash / Especial cargado". Si hay especial listo
-			# (pelu/cat/negro) se ejecuta; si no, dash normal (diamond salta).
+			# Especial: nunca hace dash (el dash y el salto van en "dash_key")
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
+			if character_id == "diamond" and dia_ult_reserved():
+				_dia_ult_press()
+			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
 			elif character_id == "cat" and cat_laser_charge >= CAT_LASER_CHARGE_MAX and not _cat_laser_active:
 				_cat_start_laser()
 			elif character_id == "negro" and negro_hakai_charge >= NEGRO_HAKAI_CHARGE_MAX and not _negro_hakai_active:
 				_negro_start_hakai()
-			elif not is_dashing and (dash_cooldown_timer <= 0.0 or character_id == "diamond"):
-				_start_dash()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if Controls.matches_event("dash_key", event):
 			# Tecla de dash alternativa: SOLO dash, nunca especial.
@@ -1369,7 +1368,7 @@ func _dia_start_jump() -> void:
 func _dia_process_jump(delta: float) -> void:
 	_dia_dodge_cd = maxf(0.0, _dia_dodge_cd - delta)
 	if not _dia_jump_active:
-		if Controls.is_pressed("dash_key") or Controls.is_pressed("dash"):
+		if Controls.is_pressed("dash_key"):
 			_dia_start_jump()   # mantener pulsado = seguir saltando
 		else:
 			return

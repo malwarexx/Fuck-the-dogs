@@ -49,8 +49,8 @@ const CHAR_INFO: Dictionary = {
 		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
 		"abilities": [
 			{"key": "CLICK IZQ", "title": "Acorde A min", "desc": "Te lanza un rashito laser y te manda a la re mierda."},
-			{"key": "CLICK DER / F", "title": "Dash", "desc": "Esquiva las mentiras de ella."},
-			{"key": "F", "title": "Láser (carga 45)", "desc": "Al llenar la carga con 45 impactos, desata un PUTISIMO RASHO LASEEERRR devastador."},
+			{"key": "ESPACIO", "title": "Dash", "desc": "Esquiva las mentiras de ella."},
+			{"key": "CLICK DER / F", "title": "Láser (carga 45)", "desc": "Al llenar la carga con 45 impactos, desata un PUTISIMO RASHO LASEEERRR devastador."},
 		],
 	},
 	"pelu": {
@@ -88,7 +88,7 @@ const CHAR_INFO: Dictionary = {
 		"abilities": [
 			{"key": "CLICK IZQ", "title": "Espadazo", "desc": "Barrido amplio (3.7), 3 de daño y empuje para los chupachotas."},
 			{"key": "SHIFT", "title": "Escudo", "desc": "Bloquea proyectiles PS COJUDO que mas queres que haga un puto escudo de mrd."},
-			{"key": "CLICK DER / ESPACIO", "title": "Salto", "desc": "Salta."},
+			{"key": "ESPACIO", "title": "Salto", "desc": "Salta."},
 		],
 	},
 }

@@ -199,7 +199,7 @@ func _ready() -> void:
 			_on_pelu_state_changed(0, Player.PELU_CHARGE_MAX, false, 0.0)
 
 	if controls_label:
-		controls_label.text = "WASD: Mover | Click: Disparar | Espacio/Der/F: Dash-Especial | Q o 1-4: Arma | Shift: Foco/Bloquear | [|]: Jefe | Esc: Pausa"
+		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | Esc: Pausa"
 
 	_generate_dungeon()
 	_enter_room(Vector2i.ZERO, "")
