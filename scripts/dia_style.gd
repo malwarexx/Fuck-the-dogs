@@ -164,29 +164,42 @@ static func style_sword(sword: Node3D) -> void:
 	mi.transform = Transform3D(Basis(along.cross(flat), along, flat).scaled_local(Vector3.ONE * 1.3), Vector3(-0.093, -0.097, -0.011))
 	sword.add_child(mi)
 
-# arco de corte: media luna dentada, borde blanco, cuerpo cian y cola violeta
+# Barrido estilo Minecraft (píxeles gruesos blancos y grises) con cola dark fantasy.
+# El borde exterior queda a 0.49 del centro y abre 215 grados, igual que el golpe.
 static func sweep_texture(cell: int, frames: int) -> ImageTexture:
+	const HALF := 107.5
 	var img := Image.create_empty(cell * frames, cell, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
 	for f in frames:
 		var t := float(f + 1) / frames
-		var head := lerpf(-170.0, -5.0, minf(1.0, t * 1.5))
-		var tail := lerpf(-175.0, -20.0, clampf(t * 1.5 - 0.45, 0.0, 1.0))
+		var head := lerpf(-HALF * 0.3, HALF, minf(1.0, t * 2.0))
+		var tail := lerpf(-HALF, HALF * 0.55, clampf(t * 1.4 - 0.55, 0.0, 1.0))
+		var fade := 1.0 - maxf(0.0, t - 0.7) * 2.2
 		for y in cell:
 			for x in cell:
-				var v := Vector2(x + 0.5 - cell * 0.5, y + 0.5 - cell * 0.72) / cell
-				var deg := rad_to_deg(v.angle())
+				var v := Vector2(x + 0.5 - cell * 0.5, y + 0.5 - cell * 0.5) / cell
+				var deg := wrapf(rad_to_deg(v.angle()) + 90.0, -180.0, 180.0)   # 0 = al frente
 				if deg < tail or deg > head:
 					continue
-				var k := (deg - tail) / maxf(1.0, head - tail)   # 0 cola, 1 punta
-				var outer := 0.47
-				var inner := outer - 0.05 - 0.17 * sin(k * PI * 0.85)
-				var d := v.length() + (0.02 if (x + y) % 3 == 0 else 0.0)
-				if d > outer or d < inner:
+				var k := clampf((deg - tail) / maxf(1.0, head - tail), 0.0, 1.0)
+				var d := v.length()
+				var thick := 0.045 + 0.13 * sin(k * PI * 0.9)
+				if d > 0.49:
 					continue
-				var e := (d - inner) / (outer - inner)
-				var col := Color(0.28, 0.08, 0.45).lerp(Color(0.20, 0.85, 1.0), clampf(e * 1.4, 0.0, 1.0))
-				if e > 0.74:
-					col = Color(0.92, 1.0, 1.0)
-				col.a = clampf(0.25 + k, 0.0, 1.0) * (1.0 - maxf(0.0, t - 0.75) * 2.0)
+				var col: Color
+				if d >= 0.49 - thick:
+					var e := (d - (0.49 - thick)) / thick
+					if e > 0.62: col = Color(1.0, 1.0, 1.0)
+					elif e > 0.36: col = Color(0.80, 0.84, 0.88)
+					elif e > 0.16: col = Color(0.35, 0.85, 0.95)
+					else: col = Color(0.36, 0.12, 0.52)
+					if k < 0.3 and (x + y) % 2 == 0:   # cola entramada
+						continue
+				elif d > 0.49 - thick - 0.07 and rng.randf() < 0.09 * k:
+					col = Color(0.90, 0.92, 0.95)   # pixeles sueltos, como en Minecraft
+				else:
+					continue
+				col.a = clampf(ceilf((0.35 + k) * 4.0) / 4.0, 0.0, 1.0) * clampf(fade, 0.0, 1.0)
 				img.set_pixel(f * cell + x, y, col)
 	return ImageTexture.create_from_image(img)

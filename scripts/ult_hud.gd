@@ -173,7 +173,9 @@ func _draw() -> void:
 	if _active:
 		info = "Zzz..." if id == "pelu" else ("x%d  CLICK DER" % player.dia_apples if id == "diamond" else "ACTIVO")
 	elif full:
-		info = "¡LISTO!"
+		info = "¡LISTO! CLICK DER" if id == "diamond" else "¡LISTO!"
+	elif id == "diamond":
+		info = "%d / %d golpes" % [player.dia_hits, player.DIA_ULT_HITS]
 	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)
 	draw_string(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, b)
 	draw_string_outline(font, Vector2(112, 98), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)

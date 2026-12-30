@@ -272,8 +272,8 @@ const DIA_SWEEP_DUR: float     = 0.30  # duracion del arco pixelado (8 frames)
 const DIA_SWEEP_FRAMES: int    = 8
 const DIA_SWEEP_CELL: int      = 34    # 32x32 + 1px de margen por lado
 const DIA_SWEEP_SCALE: float   = 4.5  # ancho del quad (el arco ocupa 10/32 de alto)
-const DIA_SWEEP_FORWARD: float = 1.3  # desplazamiento del centro del quad hacia el frente (arco a media distancia)
-const DIA_SWEEP_HEIGHT: float  = 1.00  # altura del plano del arco
+const DIA_SWEEP_FORWARD: float = 0.0  # desplazamiento del centro del quad hacia el frente (arco a media distancia)
+const DIA_SWEEP_HEIGHT: float  = 0.35  # altura del plano del arco
 const DIA_SWING_DUR: float     = 0.28  # duracion del swing (debe coincidir con _dia_process_swing)
 # Fotogramas del sweep attack de Minecraft 1.21.4 (32x32, filas 11..20, '#'=blanco puro, 'g'=gris rosado)
 const DIA_SWEEP_ART: Array = [
@@ -888,7 +888,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Tecla de especial: SOLO especiales cargados, nunca dash.
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
+			if character_id == "diamond" and dia_ult_reserved():
+				_dia_ult_press()
+			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
 			elif character_id == "cat" and cat_laser_charge >= CAT_LASER_CHARGE_MAX and not _cat_laser_active:
 				_cat_start_laser()
@@ -2651,6 +2653,8 @@ func _dia_swing_sword() -> void:
 	_dia_swing_yaw = atan2(aim.x, aim.z)
 	visuals.rotation.y = _dia_swing_yaw
 	_dia_start_sweep(_dia_swing_yaw)
+	if is_instance_valid(_dia_sweep_mi):
+		_dia_sweep_mi.scale = Vector3.ONE * ((DIA_SLASH_RANGE + _dia_sweep_bonus) / 0.49)
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, DIA_SLASH_RANGE + _dia_sweep_bonus, DIA_SLASH_MIN_DOT)
 
 	# Aplicar daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o y retroceso a enemigos en rango
@@ -2733,7 +2737,7 @@ func _dia_update_block_pose(delta: float) -> void:
 # ==============================================================================
 func _dia_build_sweep_visual() -> void:
 	if _dia_sweep_tex == null:
-		_dia_sweep_tex = preload("res://scripts/dia_style.gd").sweep_texture(DIA_SWEEP_CELL * 2, DIA_SWEEP_FRAMES)
+		_dia_sweep_tex = preload("res://scripts/dia_style.gd").sweep_texture(48, DIA_SWEEP_FRAMES)
 	if _dia_sweep_mat == null:
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode     = BaseMaterial3D.SHADING_MODE_UNSHADED
