@@ -1,0 +1,168 @@
+extends Control
+# Retrato animado del gato + barra del especial, con estilo propio por personaje.
+
+var player: Node = null
+
+const STYLES := {
+	"cat": {"name": "LASER", "a": Color(0.05, 0.65, 0.95), "b": Color(0.55, 1.0, 1.0)},
+	"pelu": {"name": "SIESTA", "a": Color(0.95, 0.35, 0.65), "b": Color(1.0, 0.80, 0.90)},
+	"negro": {"name": "HAKAI", "a": Color(0.08, 0.60, 0.20), "b": Color(0.55, 1.0, 0.45)},
+	"diamond": {"name": "DIAMANTE", "a": Color(0.15, 0.70, 0.75), "b": Color(0.75, 1.0, 1.0)},
+}
+
+var _t: float = 0.0
+var _shown: float = 0.0
+var _ratio: float = 0.0
+var _active: bool = false
+var _model: Node3D = null
+var _view: SubViewport = null
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	offset_left = 16.0
+	offset_right = 440.0
+	offset_top = -212.0
+	offset_bottom = -112.0
+	_build_portrait()
+
+# Foto 3D: una copia del modelo del gato elegido en su propio mundo
+func _build_portrait() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	if not is_instance_valid(player) or player.visuals == null:
+		return
+	_view = SubViewport.new()
+	_view.size = Vector2i(92, 92)
+	_view.own_world_3d = true
+	_view.transparent_bg = true
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_view)
+
+	var pivot = Node3D.new()
+	_view.add_child(pivot)
+	_model = player.visuals.duplicate(0)
+	_model.transform = Transform3D.IDENTITY
+	_model.visible = true
+	pivot.add_child(_model)
+
+	var cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_view.add_child(cam)
+	# encuadrar la cabeza: se mide el modelo y se enfoca la parte de arriba
+	var top := 0.0
+	for mesh in _model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.is_visible_in_tree() and mesh.mesh != null:
+			var rel: Transform3D = _model.global_transform.affine_inverse() * mesh.global_transform
+			var box: AABB = rel * mesh.get_aabb()
+			if box.size.y < 1.2 and absf(box.get_center().x) < 0.25:   # ignora armas
+				top = maxf(top, box.end.y)
+	if top <= 0.0:
+		top = 1.6
+	cam.size = top * 0.62
+	var face = Vector3(0, top - cam.size * 0.48, 0)
+	cam.look_at_from_position(face + Vector3(0, 0.4, 4), face)
+	var env = WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = 0.9
+	_view.add_child(env)
+	cam.current = true
+	var light = DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-30, 20, 0)
+	_view.add_child(light)
+
+	var picture = TextureRect.new()
+	picture.texture = _view.get_texture()
+	picture.position = Vector2(4, 4)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+
+func _read_charge() -> void:
+	_active = false
+	match player.character_id:
+		"cat":
+			_ratio = float(player.cat_laser_charge) / player.CAT_LASER_CHARGE_MAX
+			_active = player._cat_laser_active
+		"pelu":
+			_ratio = float(player.pelu_charge) / player.PELU_CHARGE_MAX
+			_active = player._pelu_sleeping
+		"negro":
+			_ratio = float(player.negro_hakai_charge) / player.NEGRO_HAKAI_CHARGE_MAX
+			_active = player._negro_hakai_active
+		_:
+			_ratio = 1.0   # Diamond no tiene carga: siempre listo
+			_active = player._dia_bow_t >= 0.0
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	_t += delta
+	_read_charge()
+	_ratio = clampf(_ratio, 0.0, 1.0)
+	_shown = move_toward(_shown, 1.0 if _active else _ratio, delta * 1.5)
+	if is_instance_valid(_model):
+		var ready = _ratio >= 1.0
+		_model.rotation.y = sin(_t * 1.4) * 0.35
+		_model.position.y = absf(sin(_t * (7.0 if ready or _active else 2.5))) * (0.09 if ready or _active else 0.03)
+	queue_redraw()
+
+func _draw() -> void:
+	if not is_instance_valid(player):
+		return
+	var id: String = player.character_id
+	var s: Dictionary = STYLES.get(id, STYLES["cat"])
+	var a: Color = s["a"]
+	var b: Color = s["b"]
+	var full = _ratio >= 1.0 or _active
+	var pulse = 0.5 + 0.5 * sin(_t * 8.0)
+
+	# marco del retrato
+	var frame = Rect2(0, 0, 100, 100)
+	draw_rect(frame, Color(0.06, 0.04, 0.10, 0.92))
+	draw_rect(frame, a.lerp(b, pulse) if full else a.darkened(0.35), false, 4.0)
+
+	# barra
+	var bar = Rect2(112, 52, 270, 26)
+	draw_rect(bar.grow(4), Color(0.02, 0.01, 0.04, 0.95))
+	draw_rect(bar, a.darkened(0.8))
+	var w = bar.size.x * _shown
+	draw_rect(Rect2(bar.position, Vector2(w, bar.size.y)), a.lerp(b, pulse * 0.45) if full else a)
+
+	var x = 0.0
+	var i = 0
+	while x < w - (14.0 if id == "diamond" else 4.0):
+		var p = bar.position + Vector2(x, 0)
+		match id:
+			"cat":   # ecualizador de guitarra
+				var h = 6.0 + absf(sin(_t * 9.0 + i * 0.9)) * 18.0
+				draw_rect(Rect2(p + Vector2(1, bar.size.y - h), Vector2(5, h)), b)
+				x += 9.0
+			"pelu":   # bolas de pelo rodando
+				var c = p + Vector2(9, 13 + sin(_t * 4.0 + i) * 3.0)
+				draw_circle(c, 9.0, b)
+				draw_arc(c, 5.0, _t * 5.0 + i, _t * 5.0 + i + 4.0, 8, a, 2.0)
+				x += 17.0
+			"negro":   # llamas de energía
+				var top = -4.0 - absf(sin(_t * 11.0 + i * 1.7)) * 14.0
+				draw_colored_polygon(PackedVector2Array([p + Vector2(0, 26), p + Vector2(7, top + 8), p + Vector2(14, 26)]), b)
+				x += 11.0
+			_:   # rombos brillantes
+				var c = p + Vector2(11, 13)
+				var glow = 0.35 + 0.65 * maxf(0.0, sin(_t * 3.0 - i * 0.6))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(9, 0), c + Vector2(0, 11), c + Vector2(-9, 0)]), a.lerp(b, glow))
+				x += 22.0
+		i += 1
+
+	var font = ThemeDB.fallback_font
+	var title: String = s["name"]
+	var info = "%d%%" % int(_ratio * 100.0)
+	if _active:
+		info = "Zzz..." if id == "pelu" else "ACTIVO"
+	elif full:
+		info = "¡LISTO!" if id == "diamond" else "¡LISTO! CLICK DER"
+	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)
+	draw_string(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, b)
+	draw_string_outline(font, Vector2(112, 98), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)
+	draw_string(font, Vector2(112, 98), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)

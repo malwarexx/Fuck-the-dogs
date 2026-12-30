@@ -278,6 +278,13 @@ func _setup_dungeon_hud() -> void:
 		_pelu_charge_label.add_theme_font_size_override("font_size", 13)
 		_pelu_charge_label.text = "HAKAI  0 / 50  •  Golpea 50 veces y usa [CLICK DERECHO]"
 		hud.add_child(_pelu_charge_label)
+	# Retrato + barra del especial (reemplaza el texto viejo de carga)
+	if _pelu_charge_label:
+		_pelu_charge_label.visible = false
+	var ult_hud = preload("res://scripts/ult_hud.gd").new()
+	ult_hud.player = player
+	hud.add_child(ult_hud)
+
 	_room_fade = ColorRect.new()
 	_room_fade.color = Color(0.02, 0.015, 0.03, 0.0)
 	_room_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
