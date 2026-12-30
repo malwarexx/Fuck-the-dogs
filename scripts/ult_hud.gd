@@ -4,6 +4,7 @@ extends Control
 var player: Node = null
 
 const STYLES := {
+	"catknight": {"name": "RÁFAGA", "a": Color(0.20, 0.45, 0.95), "b": Color(0.75, 0.92, 1.0)},
 	"cat": {"name": "LASER", "a": Color(0.05, 0.65, 0.95), "b": Color(0.55, 1.0, 1.0)},
 	"pelu": {"name": "SIESTA", "a": Color(0.95, 0.35, 0.65), "b": Color(1.0, 0.80, 0.90)},
 	"negro": {"name": "HAKAI", "a": Color(0.08, 0.60, 0.20), "b": Color(0.55, 1.0, 0.45)},
@@ -94,6 +95,9 @@ func _read_charge() -> void:
 			_active = player._negro_hakai_active
 		"mago":
 			_ratio = 0.0
+		"catknight":
+			if is_instance_valid(player._knight):
+				_ratio = 1.0 - player._knight.cooldown / player._knight.FLURRY_COOLDOWN
 		"diamond":
 			_ratio = float(player.dia_hits) / player.DIA_ULT_HITS
 			_active = player.dia_apples > 0

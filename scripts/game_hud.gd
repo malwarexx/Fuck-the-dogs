@@ -33,8 +33,22 @@ func _panel(r: Rect2) -> void:
 	draw_rect(r, Color(0.55, 0.42, 0.22), false, 2.0)
 
 # corazón de píxeles; fill de 0 a 1
-func _heart(at: Vector2, fill: float, tone: Color = Color(0.86, 0.10, 0.18)) -> void:
+const HEART_RED := Color(0.86, 0.10, 0.18)
+const ICONS := {
+	"cat": [["...XXXX", "...X..X", "...X..X", ".XXX..X", "XXXX.XX", ".XX.XXX"], Color(0.95, 0.20, 0.30)],
+	"pelu": [[".X...X.", "XXX.XXX", ".X...X.", "..XXX..", ".XXXXX.", ".XX.XX."], Color(1.0, 0.45, 0.70)],
+	"negro": [["...X...", "..XX...", ".XXXX..", ".XXXXX.", "XXX.XXX", ".XXXXX."], Color(0.20, 0.85, 0.35)],
+	"diamond": [["..XXX..", ".XXXXX.", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."], Color(0.20, 0.85, 0.85)],
+	"mago": [["..XXX..", "...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".XXXXX."], Color(0.68, 0.38, 1.0)],
+	"catknight": [["XXXXXXX", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."], Color(0.30, 0.55, 1.0)],
+}
+
+func _heart(at: Vector2, fill: float, tone: Color = HEART_RED) -> void:
 	var rows := [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
+	var id: String = main.player.character_id
+	if ICONS.has(id) and tone == HEART_RED:   # cada gato con su símbolo
+		rows = ICONS[id][0]
+		tone = ICONS[id][1]
 	for y in rows.size():
 		for x in 7:
 			if rows[y][x] == "X":

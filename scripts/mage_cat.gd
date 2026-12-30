@@ -86,7 +86,7 @@ static func build_rig() -> Dictionary:
 		_box(arm, Vector3(0.12, 0.34, 0.13), Vector3(0, -0.15, 0), fur)
 		_box(arm, Vector3(0.13, 0.04, 0.14), Vector3(0, -0.12, 0), spot)
 		_box(arm, Vector3(0.14, 0.09, 0.15), Vector3(0, -0.34, 0.01), cream)
-	var book = _pivot(arm_l, Vector3(-0.02, -0.34, 0.17))
+	var book = _pivot(body, Vector3(-0.55, 0.45, 0.15))   # flota a su lado
 	book.rotation_degrees = Vector3(-35, 0, 0)
 	for side in [-1.0, 1.0]:
 		_box(book, Vector3(0.19, 0.045, 0.27), Vector3(side * 0.095, 0, 0), purple, Vector3(0, 0, side * 14.0))
@@ -110,6 +110,7 @@ static func build_rig() -> Dictionary:
 	var cape2 = _pivot(cape, Vector3.ZERO)
 	var cape3 = _pivot(cape2, Vector3.ZERO)
 	return {
+		"book": book,
 		"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape, "cape_s2": cape2, "cape_s3": cape3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes,

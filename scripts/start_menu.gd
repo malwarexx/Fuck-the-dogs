@@ -20,7 +20,7 @@ const CREAM: Color = Color(0.95, 0.91, 0.84)
 const DIM: Color = Color(0.64, 0.60, 0.64)
 const CYAN: Color = Color(0.38, 0.84, 1.0)
 
-const CHAR_ORDER: Array[String] = ["cat", "pelu", "negro", "diamond", "mago"]
+const CHAR_ORDER: Array[String] = ["cat", "pelu", "negro", "diamond", "mago", "catknight"]
 
 # Panel derecho de personajes (coordenadas base 1024x768)
 const PANEL_RECT: Rect2 = Rect2(716.0, 100.0, 292.0, 606.0)
@@ -28,6 +28,18 @@ const PANEL_RECT: Rect2 = Rect2(716.0, 100.0, 292.0, 606.0)
 const MODAL_RECT: Rect2 = Rect2(116.0, 126.0, 792.0, 512.0)
 
 const CHAR_INFO: Dictionary = {
+	"catknight": {
+		"short": "CATKNIGHT",
+		"name": "CATKNIGHT",
+		"role": "Gatito con stand",
+		"accent": Color(0.45, 0.70, 1.0),
+		"desc": "Un michi clarito aparentemente normal. Detrás de él pelea su stand, un maestro de esgrima.",
+		"stats": [["VIDA", 4], ["DAÑO", 4], ["VELOCIDAD", 4], ["ALCANCE", 3]],
+		"abilities": [
+			{"key": "CLICK IZQ", "title": "Esgrima", "desc": "Dos estocadas largas y un barrido."},
+			{"key": "CLICK DER / F", "title": "Ráfaga", "desc": "Lluvia de estocadas con barrido final."},
+		],
+	},
 	"mago": {
 		"short": "CHOCOLATE",
 		"name": "CHOCOLATE",
@@ -340,6 +352,11 @@ func _rebuild_char_preview(pop: bool) -> void:
 	_turntable.add_child(_char_preview)
 	_cat_rig = MeshFactory3D.build_cat_rig(_selected_char)
 	_char_preview.add_child(_cat_rig["root"])
+	if _selected_char == "catknight":
+		var stand: Node3D = load("res://scripts/catknight.gd").build_stand()["root"]
+		stand.position = Vector3(-0.75, -0.25, -0.45)
+		stand.scale = Vector3.ONE * 0.82
+		_char_preview.add_child(stand)
 	if _selected_char == "cat":
 		var g_rig = MeshFactory3D.build_guitar_rig()
 		var g_node: Node3D = g_rig["root"]
@@ -817,11 +834,12 @@ func _build_chars_section() -> void:
 		card.stats = info["stats"]
 		card.position = Vector2(24.0, cy)
 		card.size = Vector2(286.0, 112.0)
+		card.scale = Vector2(0.87, 0.87)   # caben seis
 		card.pressed.connect(_on_card_pressed.bind(id))
 		card.mouse_entered.connect(_on_card_hover.bind(id))
 		sec.add_child(card)
 		_cards.append(card)
-		cy += 116.0
+		cy += 99.0
 
 	# CTA principal + volver (dentro del panel derecho)
 	_cta_btn = _PillButton.new()

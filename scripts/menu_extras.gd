@@ -12,7 +12,7 @@ const POSES := {
 	"Ninja": {"arm_l": [1.1, -0.5], "arm_r": [1.1, 0.5], "leg_l": [-0.8, -0.1], "leg_r": [0.7, 0.1], "body": [0.45, 0.0], "drop": 0.14},
 	"Hechizo": {"arm_l": [-1.3, -0.5], "arm_r": [-2.4, 0.35], "leg_l": [0.15, -0.08], "leg_r": [-0.2, 0.08], "body": [-0.15, 0.1], "drop": 0.0},
 }
-const FIRST := {"cat": "Saludo", "pelu": "Relajado", "negro": "Ninja", "diamond": "Pelea", "mago": "Hechizo"}
+const FIRST := {"catknight": "Pelea", "cat": "Saludo", "pelu": "Relajado", "negro": "Ninja", "diamond": "Pelea", "mago": "Hechizo"}
 
 var menu: Node = null
 static var light_mode: bool = false
@@ -26,6 +26,8 @@ var _dragging: bool = false
 var _dragged: float = 0.0
 var _spin: float = 0.0
 var _time: float = 0.0
+var _auto: float = 0.0
+var _bg_id: String = ""
 var _hint: Label
 
 func _ready() -> void:
@@ -110,12 +112,14 @@ func _input(event: InputEvent) -> void:
 		light_mode = not light_mode
 		_apply_light_mode()
 
-func _next_pose() -> void:
+func _next_pose(silent: bool = false) -> void:
+	_auto = 0.0
 	var names = POSES.keys()
 	_pose = names[(names.find(_pose) + 1) % names.size()]
 	_pose_of[menu._selected_char] = _pose
 	_jump = 1.0
-	SoundManager.play_hit()
+	if not silent:
+		SoundManager.play_hit()
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -137,6 +141,19 @@ func _process(delta: float) -> void:
 		_spin = lerpf(_spin, 0.0, minf(1.0, delta * 6.0))
 	_jump = maxf(0.0, _jump - delta * 2.5)
 
+	# cambian de pose solitos
+	_auto += delta
+	if _auto >= 3.5 and not _dragging:
+		_next_pose(true)
+	if _bg_id != menu._selected_char:   # cada gato tiene su fondo
+		_bg_id = menu._selected_char
+		var path := "res://assets/menu/fondo_%s.png" % _bg_id
+		if ResourceLoader.exists(path):
+			_picture.material_override.albedo_texture = load(path)
+	if rig.has("book"):
+		var book: Node3D = rig["book"]
+		book.position.y = 0.45 + sin(_time * 2.4) * 0.09
+		book.rotation.y = sin(_time * 1.3) * 0.35
 	var pose: Dictionary = POSES[_pose]
 	var breath = sin(_time * 2.6)
 	var blend = minf(1.0, delta * 9.0)

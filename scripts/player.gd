@@ -24,6 +24,7 @@ const CHARACTERS = {
 	"cat":     {"name": "GATO GUERRERO",  "desc": "Gato de la guitarra profana. 4 armas y reliquias."},
 	"pelu":    {"name": "PELU",           "desc": "Gata calico esponjosa. Bolas de pelo lentas; cada 3er ataque muerde más fuerte."},
 	"negro":   {"name": "NEGRO",          "desc": "Gato negro de las sombras. Zarpazo cuerpo a cuerpo; cada 3er golpe lanza una media luna."},
+	"catknight": {"name": "CATKNIGHT", "desc": "Gatito normal... con un stand de esgrima."},
 	"mago":    {"name": "CHOCOLATE", "desc": "Dibuja runas en su grimorio y combínalas."},
 	"diamond": {"name": "DIAMOND", "desc": "Gato acorazado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
 }
@@ -737,6 +738,14 @@ func _ready() -> void:
 		shoot_timer.wait_time = shoot_cooldown
 		call_deferred("_negro_build_claw_sweep")
 		weapon_changed.emit("", [])
+	elif character_id == "catknight":
+		weapon_pivot.visible = false
+		shoot_cooldown = 0.38
+		shoot_timer.wait_time = shoot_cooldown
+		_knight = preload("res://scripts/catknight.gd").new()
+		_knight.player = self
+		add_child(_knight)
+		weapon_changed.emit("", [])
 	elif character_id == "mago":
 		weapon_pivot.visible = false
 		shoot_cooldown = 0.45
@@ -775,7 +784,7 @@ func _ready() -> void:
 		camera.look_at(global_position + Vector3(0, 0.6, 0), Vector3.UP)
 
 func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
-	if character_id in ["pelu","negro","diamond","mago"] or not WEAPON_DEFS.has(weapon_id):
+	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
 		return
 	if not (weapon_id in unlocked_weapons):
 		unlocked_weapons.append(weapon_id)
@@ -785,7 +794,7 @@ func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
 		weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func equip_weapon(weapon_id: String) -> void:
-	if character_id in ["pelu","negro","diamond","mago"] or not WEAPON_DEFS.has(weapon_id):
+	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
 		return
 	current_weapon = weapon_id
 	for c in weapon_pivot.get_children():
@@ -802,7 +811,7 @@ func equip_weapon(weapon_id: String) -> void:
 	weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func cycle_weapon() -> void:
-	if character_id in ["pelu","negro","diamond","mago"] or unlocked_weapons.size() <= 1:
+	if character_id in ["pelu","negro","diamond","mago","catknight"] or unlocked_weapons.size() <= 1:
 		return
 	var idx = unlocked_weapons.find(current_weapon)
 	equip_weapon(unlocked_weapons[(idx + 1) % unlocked_weapons.size()])
@@ -866,7 +875,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Especial: nunca hace dash (el dash y el salto van en "dash_key")
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "diamond" and dia_ult_reserved():
+			if character_id == "catknight":
+				_knight.flurry()
+			elif character_id == "diamond" and dia_ult_reserved():
 				_dia_ult_press()
 			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
@@ -885,7 +896,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Tecla de especial: SOLO especiales cargados, nunca dash.
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "diamond" and dia_ult_reserved():
+			if character_id == "catknight":
+				_knight.flurry()
+			elif character_id == "diamond" and dia_ult_reserved():
 				_dia_ult_press()
 			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
@@ -1022,6 +1035,10 @@ func _process(delta: float) -> void:
 			_shoot_pelu()
 		elif character_id == "negro":
 			_shoot_negro()
+		elif character_id == "catknight":
+			_knight.attack()
+			can_shoot = false
+			shoot_timer.start()
 		elif character_id == "mago":
 			_mage_book.cast()
 			can_shoot = false
@@ -3123,6 +3140,7 @@ func _on_shoot_timer_timeout() -> void:
 	can_shoot = true
 
 var _mage_book: CanvasLayer = null
+var _knight: Node3D = null
 var mage_shield: bool = false
 var mage_force_time: float = 0.0
 

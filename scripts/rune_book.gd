@@ -147,7 +147,10 @@ func _bolts(spell: Dictionary) -> void:
 		b.big = spell["big"]
 		b.color = spell["color"]
 		parent.add_child(b)
-		b.global_position = player.global_position + Vector3(0, 0.8, 0) + b.dir * 0.8
+		var from: Vector3 = player.global_position
+		if player._cat_rig.has("book"):   # la magia sale del libro
+			from = player._cat_rig["book"].global_position
+		b.global_position = Vector3(from.x, player.global_position.y + 0.8, from.z) + b.dir * 0.3
 	Bolt.burst(player.get_parent(), player.global_position + Vector3(0, 0.9, 0) + aim * 0.8, spell["color"], 8, 0.8)
 	SoundManager.play_laser()
 
@@ -159,14 +162,26 @@ func _animate_mage(delta: float) -> void:
 		return
 	var k := sin(clampf(_cast_t / 0.35, 0.0, 1.0) * PI)
 	var body: Node3D = rig["body"]
+	if rig.has("book"):
+		var book: Node3D = rig["book"]
+		var clock := Time.get_ticks_msec() * 0.001
+		var front := clampf(_cast_t / 0.35 * 1.6, 0.0, 1.0)
+		if _drawing:
+			front = 0.7
+		var home := Vector3(-0.55, 0.45 + sin(clock * 2.4) * 0.08, 0.15)
+		book.position = book.position.lerp(home.lerp(Vector3(0, 0.42, 0.62), front), minf(1.0, delta * 14.0))
+		book.rotation = Vector3(-0.5, sin(clock * 1.3) * 0.35 * (1.0 - front), sin(clock * 1.9) * 0.12)
+		book.scale = Vector3.ONE * (1.25 + front * 0.6)
 	body.scale = Vector3(1.0 - k * 0.07, 1.0 + k * 0.12, 1.0 - k * 0.07)
 	if _drawing:   # escribiendo en el aire
 		var t := Time.get_ticks_msec() * 0.012
 		rig["arm_r"].rotation = Vector3(-1.7 + sin(t) * 0.3, cos(t) * 0.4, 0.0)
 		rig["arm_l"].rotation = Vector3(-0.9, 0.3, 0.0)
 	elif k > 0.0:
-		rig["arm_r"].rotation = Vector3(-0.4 - k * 2.1, -0.3 * k, 0.0)
-		rig["arm_l"].rotation = Vector3(-0.4 - k * 1.1, 0.4 * k, 0.0)
+		# empuja la magia con las dos patas hacia el libro
+		rig["arm_r"].rotation = Vector3(-0.4 - k * 1.4, -0.5 * k, 0.0)
+		rig["arm_l"].rotation = Vector3(-0.4 - k * 1.4, 0.5 * k, 0.0)
+		body.rotation.x = k * 0.2
 
 func _rune_icon(id: String, rect: Rect2, color: Color, width: float) -> void:
 	var pts := PackedVector2Array()
@@ -203,6 +218,16 @@ func _draw_ui() -> void:
 			_canvas.draw_rect(Rect2(r.position, Vector2(52, 52 * wait)), Color(0, 0, 0, 0.65))
 			_text(r.position + Vector2(0, 33), "%d" % ceili(zone_cooldown), 15, Color.WHITE, 52.0)
 		x += 58.0
+
+	# libro abierto detrás de las runas cargadas
+	var c := Vector2(mid, view.y - 108.0)
+	_canvas.draw_rect(Rect2(c + Vector2(-104, -38), Vector2(208, 76)), Color(0.30, 0.14, 0.50))
+	for side in [-1.0, 1.0]:
+		_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -30), c + Vector2(side * 96, -38),
+			c + Vector2(side * 96, 30), c + Vector2(0, 36)]), Color(0.93, 0.86, 0.68))
+		for k in 3:
+			_canvas.draw_line(c + Vector2(side * 70, -20 + k * 20), c + Vector2(side * 90, -22 + k * 20), Color(0.6, 0.48, 0.34), 2.0)
+	_canvas.draw_line(c + Vector2(0, -30), c + Vector2(0, 36), Color(0.45, 0.28, 0.18), 3.0)
 
 	# las 2 runas cargadas y los usos que quedan
 	for i in 2:
