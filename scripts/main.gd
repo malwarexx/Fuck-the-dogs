@@ -1117,6 +1117,8 @@ func _hit_box_obstacle(node: Node3D) -> void:
 	tw.tween_property(node, "position", base_pos + Vector3(0.08, 0, 0), 0.04)
 	tw.tween_property(node, "position", base_pos, 0.04)
 
+	preload("res://scripts/juice.gd").hit(node, node if hp > 0 else null, hp <= 0)
+
 	# Astillas: pocas por golpe, muchas al romperse
 	_spawn_splinters(node.global_position, 12 if hp <= 0 else 3)
 
@@ -2240,6 +2242,8 @@ func _boot_warmup_and_open() -> void:
 
 func _do_iris_open() -> void:
 	set_meta("booted", true)   # avisa a la pantalla de carga que ya puede irse
+	if SoundManager.play_dungeon_music():
+		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
 	if not is_instance_valid(_iris_overlay): return
 	var tw = create_tween()
 	tw.tween_method(func(r: float): _iris_overlay.set_radius(r),

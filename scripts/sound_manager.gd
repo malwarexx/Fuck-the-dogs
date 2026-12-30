@@ -371,6 +371,26 @@ func fade_out_music(duration: float = 2.0) -> void:
 	_loop_schedule_timer = -1.0
 	_is_boss_loop_active = false
 
+# Canción de la partida: busca en audio/ un archivo con "dungeon" en el nombre
+func play_dungeon_music() -> bool:
+	if not is_instance_valid(_music_player): return false
+	for file in DirAccess.get_files_at("res://audio"):
+		var path = "res://audio/" + file.trim_suffix(".import").trim_suffix(".remap")
+		if not "dungeon" in path.to_lower() or not ResourceLoader.exists(path):
+			continue
+		var stream = load(path) as AudioStream
+		if stream == null: continue
+		normal_music = stream
+		_boss_music_state = 0
+		_is_boss_loop_active = false
+		_music_player.stream = stream
+		_music_player.volume_db = master_music_volume_db
+		_music_player.play()
+		if not _music_player.finished.is_connected(_on_menu_music_finished):
+			_music_player.finished.connect(_on_menu_music_finished)
+		return true
+	return false
+
 func play_normal_music() -> void:
 	if normal_music and is_instance_valid(_music_player):
 		_boss_music_state = 0

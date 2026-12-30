@@ -229,6 +229,7 @@ func take_damage(amount: int) -> void:
 	if dog_rig.has("torso"):
 		dog_rig["torso"].material_override = PS2Materials.get_flash_mat()
 	_update_hp_bar()
+	preload("res://scripts/juice.gd").hit(self, visuals, hp <= 0)
 
 	if hp <= 0:
 		is_dead = true

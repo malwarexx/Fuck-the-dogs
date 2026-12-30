@@ -2,8 +2,13 @@ extends RefCounted
 # Reemplaza el perro base por un monstruo según el tipo de enemigo.
 # Mantiene las mismas llaves del rig, así las animaciones siguen funcionando.
 
+static var _mat_cache: Dictionary = {}
+
 static func _mat(c: Color, glow: float = 0.22) -> StandardMaterial3D:
-	return PS2Materials.make_flat_mat(c, 0.8, 0.0, c, glow)
+	var key = [c, glow]
+	if not _mat_cache.has(key):
+		_mat_cache[key] = PS2Materials.make_flat_mat(c, 0.8, 0.0, c, glow)
+	return _mat_cache[key]
 
 static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mesh = BoxMesh.new()

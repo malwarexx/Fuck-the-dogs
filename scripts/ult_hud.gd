@@ -16,6 +16,7 @@ var _ratio: float = 0.0
 var _active: bool = false
 var _model: Node3D = null
 var _view: SubViewport = null
+var _redraw_time: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -36,7 +37,7 @@ func _build_portrait() -> void:
 	_view.size = Vector2i(92, 92)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_view)
 
 	var pivot = Node3D.new()
@@ -106,6 +107,11 @@ func _process(delta: float) -> void:
 		var ready = _ratio >= 1.0
 		_model.rotation.y = sin(_t * 1.4) * 0.35
 		_model.position.y = absf(sin(_t * (7.0 if ready or _active else 2.5))) * (0.09 if ready or _active else 0.03)
+		# el retrato se redibuja a ~20 fps, no en cada frame
+		_redraw_time += delta
+		if _redraw_time >= 0.05:
+			_redraw_time = 0.0
+			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func _draw() -> void:
