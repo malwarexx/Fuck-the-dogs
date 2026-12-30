@@ -33,13 +33,13 @@ func _panel(r: Rect2) -> void:
 	draw_rect(r, Color(0.55, 0.42, 0.22), false, 2.0)
 
 # corazón de píxeles; fill de 0 a 1
-func _heart(at: Vector2, fill: float) -> void:
+func _heart(at: Vector2, fill: float, tone: Color = Color(0.86, 0.10, 0.18)) -> void:
 	var rows := [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
 	for y in rows.size():
 		for x in 7:
 			if rows[y][x] == "X":
 				var on: bool = x < roundi(fill * 7.0)
-				var col := Color(0.86, 0.10, 0.18) if on else Color(0.20, 0.08, 0.11)
+				var col := tone if on else Color(0.20, 0.08, 0.11)
 				if on and y == 1 and x == 1:
 					col = Color(1.0, 0.65, 0.65)
 				draw_rect(Rect2(at + Vector2(x, y) * 3.0, Vector2(3, 3)), col)
@@ -63,6 +63,11 @@ func _draw() -> void:
 	for i in hearts:
 		_heart(Vector2(24 + (i % 10) * 25, 22 + (i / 10) * 22), clampf((p.hp_exact - i * 2) / 2.0, 0.0, 1.0))
 	var top := 58.0 + 22 * ((hearts - 1) / 10)
+	var gold := ceili(p.dia_gold / 2.0)   # corazones dorados de las manzanas
+	for i in gold:
+		_heart(Vector2(24 + (i % 10) * 25, top - 4 + (i / 10) * 22), clampf((p.dia_gold - i * 2) / 2.0, 0.0, 1.0), Color(1.0, 0.78, 0.15))
+	if gold > 0:
+		top += 22.0 * ((gold - 1) / 10 + 1)
 	_text(Vector2(18, top + 12), main.wave_label.text, 15, Color(0.95, 0.80, 0.45))
 	# enemigos restantes (calavera) y derrotados (espadas)
 	var left := _number(main.enemies_left_label.text)

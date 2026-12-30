@@ -122,22 +122,59 @@ func _physics_process(delta: float) -> void:
 				e.take_damage(ARROW_DMG)
 				SoundManager.play_hit()
 				crit(get_parent(), near)
+				if is_instance_valid(shooter):
+					shooter.dia_add_hit()
 				queue_free()
 				return
 	if life > 1.5 or absf(global_position.x) > 19.6 or absf(global_position.z) > 12.6:
 		queue_free()
 
+const ICONS := {
+	"sword": [".........ww", "........wcc", ".......wcsk", "......wcsk.", ".....wcsk..", ".v..wcsk...", ".vvwcsk....", "..vvsk.....", "..gvvv.....", ".g...v.....", "gg........."],
+	"bow": [".vvvvv.....", ".c...vvv...", "..c....vv..", "...c....v..", "....c...vv.", ".....c...v.", "......c..v.", ".......c.v.", "........cv.", "...........", "..........."],
+	"apple": ["......k....", ".....k.gg..", "..kkkkkk...", ".kyyyyyyk..", "kywwyyyyok.", "kywyyyyyok.", "kyyyyyyook.", "kyyyyyooo k", ".kyyyoook..", "..koookok..", "...kk.kk..."],
+}
+static var _icon_cache: Dictionary = {}
+
+static func icon(name: String) -> ImageTexture:
+	if not _icon_cache.has(name):
+		var colors := {"w": Color(1, 1, 0.92), "c": Color(0.35, 0.9, 1.0), "s": Color(0.2, 0.45, 0.6), "k": Color(0.2, 0.08, 0.02), "v": Color(0.42, 0.18, 0.55), "g": Color(0.35, 0.7, 0.25), "y": Color(1.0, 0.80, 0.15), "o": Color(0.85, 0.48, 0.05)}
+		var rows: Array = ICONS[name]
+		var img := Image.create_empty(11, 11, false, Image.FORMAT_RGBA8)
+		for y in 11:
+			for x in mini(11, rows[y].length()):
+				if colors.has(rows[y][x]):
+					img.set_pixel(x, y, colors[rows[y][x]])
+		_icon_cache[name] = ImageTexture.create_from_image(img)
+	return _icon_cache[name]
+
+# Barra de acceso rápido estilo Minecraft
 class Hotbar extends CanvasLayer:
 	var sel := 0
+	var apples := 0
 	var box := Control.new()
+	var _t := 0.0
+	var _sword: Texture2D
+	var _bow: Texture2D
+	var _apple: Texture2D
 
 	func _ready() -> void:
 		layer = 5
+		var fx = load("res://scripts/dia_fx.gd")
+		_sword = fx.icon("sword")
+		_bow = fx.icon("bow")
+		_apple = fx.icon("apple")
 		add_child(box)
-		box.set_anchors_preset(Control.PRESET_FULL_RECT)
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		box.draw.connect(_paint)
 		box.visible = false
+
+	func _process(delta: float) -> void:
+		if box.visible and apples > 0:   # brillo encantado
+			_t += delta
+			box.queue_redraw()
 
 	func show_slot(i: int) -> void:
 		sel = i
@@ -145,15 +182,22 @@ class Hotbar extends CanvasLayer:
 		box.queue_redraw()
 
 	func _paint() -> void:
-		var origin := Vector2(box.size.x * 0.5 - 52.0, box.size.y - 118.0)
-		for i in 2:
-			var r := Rect2(origin + Vector2(i * 52, 0), Vector2(52, 52))
-			box.draw_rect(r, Color(0.1, 0.1, 0.1, 0.75))
-			box.draw_rect(r, Color(0.55, 0.55, 0.55), false, 3.0)
-		var a := origin + Vector2(12, 40)
-		box.draw_line(a, a + Vector2(28, -28), Color(0.35, 0.9, 0.95), 7.0)   # espada
-		box.draw_line(a + Vector2(0, -12), a + Vector2(12, 0), Color(0.2, 0.5, 0.6), 5.0)
-		var b := origin + Vector2(78, 26)
-		box.draw_arc(b, 17.0, -2.4, 0.8, 10, Color(0.6, 0.4, 0.18), 5.0)   # arco
-		box.draw_line(b + Vector2.from_angle(-2.4) * 17.0, b + Vector2.from_angle(0.8) * 17.0, Color.WHITE, 2.0)
-		box.draw_rect(Rect2(origin + Vector2(sel * 52, 0), Vector2(52, 52)).grow(3), Color.WHITE, false, 4.0)
+		var origin := Vector2(box.size.x * 0.5 - 207.0, box.size.y - 62.0)
+		box.draw_rect(Rect2(origin - Vector2(3, 3), Vector2(420, 52)), Color(0.05, 0.05, 0.06, 0.9))
+		for i in 9:
+			var r := Rect2(origin + Vector2(i * 46, 0), Vector2(46, 46))
+			box.draw_rect(r.grow(-2), Color(0.32, 0.30, 0.34, 0.85))
+			box.draw_rect(r.grow(-2), Color(0.12, 0.11, 0.13), false, 3.0)
+			var tex: Texture2D = _sword if i == 0 else (_bow if i == 1 else (_apple if i == 2 and apples > 0 else null))
+			if tex == null:
+				continue
+			var at := r.grow(-7)
+			box.draw_texture_rect(tex, at, false)
+			if i == 2:
+				var glint := 0.5 + 0.5 * sin(_t * 5.0)
+				box.draw_texture_rect(tex, at, false, Color(0.75, 0.3, 1.0, 0.15 + 0.4 * glint))
+				var font := ThemeDB.fallback_font
+				var pos := r.position + Vector2(29, 42)
+				box.draw_string_outline(font, pos, str(apples), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color.BLACK)
+				box.draw_string(font, pos, str(apples), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+		box.draw_rect(Rect2(origin + Vector2(sel * 46, 0), Vector2(46, 46)).grow(2), Color.WHITE, false, 4.0)

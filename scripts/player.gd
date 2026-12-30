@@ -528,6 +528,86 @@ var _dia_bow_t: float = -1.0
 var _dia_bow_shot: bool = false
 var _dia_bow: Node3D = null
 var _dia_hotbar: CanvasLayer = null
+# Ultimate: manzanas encantadas
+const DIA_ULT_HITS: int = 50
+const DIA_APPLE_HP: int = 10          # 5 corazones
+const DIA_GOLD_MAX: float = 30.0
+const DIA_EAT_DUR: float = 1.2
+var dia_hits: int = 0
+var dia_apples: int = 0
+var dia_gold: float = 0.0             # corazones dorados (se gastan primero)
+var _dia_eat_t: float = -1.0
+var _dia_apple_node: Sprite3D = null
+
+func dia_add_hit() -> void:
+	if dia_apples == 0:
+		dia_hits = mini(DIA_ULT_HITS, dia_hits + 1)
+
+func dia_ult_reserved() -> bool:
+	return dia_apples > 0 or dia_hits >= DIA_ULT_HITS
+
+func _dia_bar() -> CanvasLayer:
+	if _dia_hotbar == null:
+		_dia_hotbar = DiaFx.Hotbar.new()
+		add_child(_dia_hotbar)
+	return _dia_hotbar
+
+# Primer click: aparecen las 3 manzanas. Siguientes: comer una
+func _dia_ult_press() -> void:
+	if _dia_eat_t >= 0.0 or _dia_bow_t >= 0.0:
+		return
+	if dia_apples == 0:
+		dia_hits = 0
+		dia_apples = 3
+		var bar := _dia_bar()
+		bar.apples = dia_apples
+		bar.show_slot(2)
+		SoundManager.play_upgrade()
+		return
+	_dia_eat_t = 0.0
+	_dia_bar().show_slot(2)
+	if _dia_apple_node == null:
+		_dia_apple_node = Sprite3D.new()
+		_dia_apple_node.texture = DiaFx.icon("apple")
+		_dia_apple_node.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		_dia_apple_node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_dia_apple_node.pixel_size = 0.05
+		visuals.add_child(_dia_apple_node)
+	_dia_apple_node.visible = true
+	if is_instance_valid(_dia_sword_node):
+		_dia_sword_node.visible = false
+
+func _dia_process_eat(delta: float) -> void:
+	if _dia_eat_t < 0.0:
+		return
+	var before := _dia_eat_t
+	_dia_eat_t += delta
+	_dia_apple_node.position = Vector3(0.0, 1.12 + absf(sin(_dia_eat_t * 22.0)) * 0.07, 0.5)
+	_dia_apple_node.scale = Vector3.ONE * (1.0 - 0.45 * _dia_eat_t / DIA_EAT_DUR)
+	if int(before * 5.0) != int(_dia_eat_t * 5.0):   # migas y mordiscos
+		DiaFx.crit(_dia_fx_parent(), _dia_apple_node.global_position)
+		SoundManager.play_hit()
+	if _dia_eat_t < DIA_EAT_DUR:
+		return
+	_dia_eat_t = -1.0
+	_dia_apple_node.visible = false
+	if is_instance_valid(_dia_sword_node):
+		_dia_sword_node.visible = true
+	# 5 corazones: primero cura, lo que sobra queda dorado
+	var healed := minf(float(DIA_APPLE_HP), max_hp - hp_exact)
+	hp_exact += healed
+	current_hp = int(floor(hp_exact))
+	dia_gold = minf(DIA_GOLD_MAX, dia_gold + DIA_APPLE_HP - healed)
+	hp_changed.emit(current_hp, max_hp)
+	hp_precise_changed.emit(hp_exact, max_hp)
+	dia_apples -= 1
+	var bar := _dia_bar()
+	bar.apples = dia_apples
+	bar.show_slot(2 if dia_apples > 0 else 0)
+	bar.box.visible = dia_apples > 0
+	SoundManager.play_upgrade()
+	for i in 3:
+		DiaFx.crit(_dia_fx_parent(), global_position + Vector3(0, 0.5 + i * 0.5, 0))
 var _dia_jump_t: float       = 0.0   # 0ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢1 progreso del salto
 var _dia_jump_dur: float     = 0.42  # duraciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n total del salto
 var _dia_jump_height: float  = 1.1   # altura pico del salto (unidades visuales)
@@ -787,7 +867,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# (pelu/cat/negro) se ejecuta; si no, dash normal (diamond salta).
 			if is_cinematic_frozen or current_hp <= 0 or _pelu_sleeping: return
 			if _cat_laser_active or _negro_hakai_active: return  # no interrumpir especiales activos
-			if character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
+			if character_id == "diamond" and dia_ult_reserved():
+				_dia_ult_press()
+			elif character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 				_pelu_start_sleep()
 			elif character_id == "cat" and cat_laser_charge >= CAT_LASER_CHARGE_MAX and not _cat_laser_active:
 				_cat_start_laser()
@@ -873,6 +955,7 @@ func _process(delta: float) -> void:
 		_dia_process_jump(delta)
 		_dia_process_swing(delta)
 		_dia_process_bow(delta)
+		_dia_process_eat(delta)
 		_dia_update_sweep(delta)
 		_dia_update_block_pose(delta)
 
@@ -1286,7 +1369,7 @@ func _dia_start_jump() -> void:
 func _dia_process_jump(delta: float) -> void:
 	_dia_dodge_cd = maxf(0.0, _dia_dodge_cd - delta)
 	if not _dia_jump_active:
-		if Controls.is_pressed("dash_key") or Controls.is_pressed("dash"):
+		if Controls.is_pressed("dash_key") or (Controls.is_pressed("dash") and not dia_ult_reserved()):
 			_dia_start_jump()   # mantener pulsado = seguir saltando
 		else:
 			return
@@ -2548,7 +2631,7 @@ func _dia_spawn_shield_legacy() -> void:
 	SoundManager.play_laser()
 
 func _dia_swing_sword() -> void:
-	if _dia_swinging or _dia_bow_t >= 0.0: return
+	if _dia_swinging or _dia_bow_t >= 0.0 or _dia_eat_t >= 0.0: return
 	if _dia_combo >= 3:
 		_dia_combo = 0
 		_dia_start_bow()
@@ -2582,6 +2665,7 @@ func _dia_swing_sword() -> void:
 			dmg = ceili(dmg * DIA_CRIT_MULT)
 			_dia_crit_fx(e.global_position)
 		e.take_damage(dmg)
+		dia_add_hit()
 		# Retroceso: empujar al enemigo en direcciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n del swing
 		if e.has_method("apply_knockback"):
 			e.apply_knockback(aim * DIA_KNOCKBACK * _dia_knockback_mult)
@@ -2600,8 +2684,7 @@ func _dia_start_bow() -> void:
 		var nocked := DiaFx.make_arrow()
 		nocked.name = "Nocked"
 		_dia_bow.add_child(nocked)
-		_dia_hotbar = DiaFx.Hotbar.new()
-		add_child(_dia_hotbar)
+		_dia_bar()
 	_dia_bow.visible = true
 	_dia_bow.scale = Vector3.ONE * 0.1
 	if is_instance_valid(_dia_sword_node):
@@ -2627,9 +2710,9 @@ func _dia_process_bow(delta: float) -> void:
 		_dia_bow.visible = false
 		if is_instance_valid(_dia_sword_node):
 			_dia_sword_node.visible = true
-		_dia_hotbar.show_slot(0)
+		_dia_hotbar.show_slot(2 if dia_apples > 0 else 0)
 		get_tree().create_timer(0.35).timeout.connect(func():
-			if _dia_bow_t < 0.0: _dia_hotbar.box.visible = false)
+			if _dia_bow_t < 0.0 and dia_apples == 0: _dia_hotbar.box.visible = false)
 
 func _dia_process_swing(delta: float) -> void:
 	if _dia_swinging:
@@ -3071,6 +3154,10 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		var atk_dist: float = attacker.global_position.distance_to(global_position) if attacker is Node3D else 0.0
 		if atk_dist <= DIA_THORNS_RANGE:
 			attacker.take_damage(DIA_THORNS_DMG)
+	if dia_gold > 0.0:
+		var absorbed := minf(dia_gold, float(amount))
+		dia_gold -= absorbed
+		amount -= int(absorbed)
 	hp_exact = maxf(0.0, hp_exact - float(amount))
 	current_hp = int(floor(hp_exact))
 	hp_changed.emit(current_hp, max_hp)

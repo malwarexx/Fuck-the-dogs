@@ -7,7 +7,7 @@ const STYLES := {
 	"cat": {"name": "LASER", "a": Color(0.05, 0.65, 0.95), "b": Color(0.55, 1.0, 1.0)},
 	"pelu": {"name": "SIESTA", "a": Color(0.95, 0.35, 0.65), "b": Color(1.0, 0.80, 0.90)},
 	"negro": {"name": "HAKAI", "a": Color(0.08, 0.60, 0.20), "b": Color(0.55, 1.0, 0.45)},
-	"diamond": {"name": "DIAMANTE", "a": Color(0.15, 0.70, 0.75), "b": Color(0.75, 1.0, 1.0)},
+	"diamond": {"name": "MANZANAS", "a": Color(0.15, 0.70, 0.75), "b": Color(0.75, 1.0, 1.0)},
 }
 
 var _t: float = 0.0
@@ -95,8 +95,8 @@ func _read_charge() -> void:
 		"mago":
 			_ratio = 0.0
 		"diamond":
-			_ratio = 1.0   # Diamond no tiene carga: siempre listo
-			_active = player._dia_bow_t >= 0.0
+			_ratio = float(player.dia_hits) / player.DIA_ULT_HITS
+			_active = player.dia_apples > 0
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -171,7 +171,7 @@ func _draw() -> void:
 	var title: String = s["name"]
 	var info = ""
 	if _active:
-		info = "Zzz..." if id == "pelu" else "ACTIVO"
+		info = "Zzz..." if id == "pelu" else ("x%d  CLICK DER" % player.dia_apples if id == "diamond" else "ACTIVO")
 	elif full:
 		info = "¡LISTO!"
 	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)

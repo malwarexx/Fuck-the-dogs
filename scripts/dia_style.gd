@@ -100,18 +100,69 @@ static func apply(rig: Dictionary) -> void:
 		_add(segs[2], _box(Vector3(0.09, 0.08 + (j % 2) * 0.09, 0.022)), cloth, Vector3(-0.26 + j * 0.13, -0.21 - (j % 2) * 0.04, -0.04))
 	_add(rig["cape"], _box(Vector3(0.50, 0.05, 0.05)), bone, Vector3(0, 0.02, 0.0))
 
-# tiñe la espada: hoja oscura con brillo de diamante
+# Espada rúnica en píxeles: punta arriba. k filo oscuro, s acero, c runa, w filo brillante
+const SWORD_ART := [
+	"....w....", "...wsw...", "...kswk..", "...kcsw..", "...kssw..", "...kcsw..",
+	"..wkssk..", "...kcsw..", "...kssw..", "...kcswk.", "...kcsk..", "v..kcsk..v",
+	"vv.kssk.vv", ".vvvrrvvv", "..gvrrvg.", "....gg...", "....kv...", "....vk...",
+	"....kv...", "...gggg..", "....rr...",
+]
+static var _sword_mesh: ArrayMesh = null
+
+# una sola malla con color por vértice: superficie 0 metal, superficie 1 brillo
+static func _build_sword_mesh() -> ArrayMesh:
+	var colors := {"k": Color(0.05, 0.05, 0.09), "s": Color(0.22, 0.25, 0.34), "v": Color(0.24, 0.08, 0.36), "g": Color(0.62, 0.48, 0.20), "c": Color(0.20, 0.90, 1.0), "w": Color(0.85, 1.0, 1.0), "r": Color(1.0, 0.12, 0.30)}
+	const PX := 0.048
+	const GRIP_ROW := 17.0
+	var tools := [SurfaceTool.new(), SurfaceTool.new()]
+	for st in tools:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE
+	var arrays := cube.get_mesh_arrays()
+	for y in SWORD_ART.size():
+		var row: String = SWORD_ART[y]
+		for x in row.length():
+			var ch: String = row[x]
+			if ch == ".":
+				continue
+			var thick := 0.085 if y >= 11 and y <= 15 else (0.035 if ch == "w" else 0.055)
+			var size := Vector3(PX, PX, thick)
+			var at := Vector3((x - 4.5) * PX, (GRIP_ROW - y) * PX, 0)
+			var st: SurfaceTool = tools[1 if ch in ["c", "w", "r"] else 0]
+			for idx in arrays[Mesh.ARRAY_INDEX]:
+				st.set_color(colors[ch])
+				st.set_normal(arrays[Mesh.ARRAY_NORMAL][idx])
+				st.add_vertex(arrays[Mesh.ARRAY_VERTEX][idx] * size + at)
+	var mesh := ArrayMesh.new()
+	for i in 2:
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.metallic = 0.4
+		mat.roughness = 0.4
+		if i == 1:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tools[i].commit(mesh)
+		mesh.surface_set_material(i, mat)
+	return mesh
+
+# reemplaza las cajas de la escena por la espada nueva, en la misma empuñadura
 static func style_sword(sword: Node3D) -> void:
-	for mi in sword.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var old = mi.get_active_material(i)
-			if old is BaseMaterial3D:
-				var m: BaseMaterial3D = old.duplicate()
-				m.albedo_color = Color(0.55, 0.72, 0.95)
-				m.emission_enabled = true
-				m.emission = Color(0.05, 0.35, 0.55)
-				m.emission_energy_multiplier = 0.7
-				mi.set_surface_override_material(i, m)
+	for child in sword.get_children():
+		sword.remove_child(child)
+		child.queue_free()
+	if _sword_mesh == null:
+		_sword_mesh = _build_sword_mesh()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _sword_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var along := Vector3(-0.565, 0.803, -0.187).normalized()
+	var flat := Vector3(0.099, -0.187, -0.977)
+	flat = (flat - along * flat.dot(along)).normalized()
+	flat = flat.rotated(along, deg_to_rad(65.0))
+	mi.transform = Transform3D(Basis(along.cross(flat), along, flat).scaled_local(Vector3.ONE * 1.3), Vector3(-0.093, -0.097, -0.011))
+	sword.add_child(mi)
 
 # arco de corte: media luna dentada, borde blanco, cuerpo cian y cola violeta
 static func sweep_texture(cell: int, frames: int) -> ImageTexture:
