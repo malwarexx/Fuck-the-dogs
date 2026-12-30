@@ -163,7 +163,7 @@ offset_bottom = 44.0
 theme_override_colors/font_color = Color(0.95, 0.89, 0.74, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
 theme_override_constants/shadow_offset_y = 2
-text = "VIDA GATITO: 10 / 10"
+text = "YOUR LIFE: 10 / 10"
 
 [node name="HPBar" type="ProgressBar" parent="UI/HUD" unique_id=1787089635]
 layout_mode = 0
@@ -208,7 +208,7 @@ offset_right = 260.0
 offset_bottom = 142.0
 theme_override_colors/font_color = Color(0.84, 0.79, 0.7, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
-text = "Perros derrotados: 0"
+text = "IMBECILES DERROTADOS: 0"
 
 [node name="FPSLabel" type="Label" parent="UI/HUD" unique_id=256313787]
 layout_mode = 0

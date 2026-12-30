@@ -155,6 +155,9 @@ func _ready() -> void:
 	_build_ui()
 	_build_cartel_viewport()   # pre-crear invisible para evitar lag al aparecer
 	_ui_ready = true
+	var extras = preload("res://scripts/menu_extras.gd").new()
+	extras.menu = self
+	add_child(extras)
 	# al volver de la partida la música está parada o es otra: poner la del menú
 	if not SoundManager.is_music_playing():
 		SoundManager.play_menu_music()
@@ -623,7 +626,7 @@ func _build_3d_backdrop() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if is_instance_valid(_turntable):
-		_turntable.rotation.y += delta * (0.72 if _view == View.CHARS else 0.50)
+		pass   # ya no gira solo: se gira con el mouse (menu_extras.gd)
 	if is_instance_valid(_char_preview):
 		_char_preview.position.y = sin(_time * 1.8) * 0.022
 	if _cat_rig.has("cape") and is_instance_valid(_cat_rig["cape"]):
