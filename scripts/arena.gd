@@ -303,6 +303,8 @@ func _build_courtyard() -> void:
 		var side = i % 3
 		var tx = rng.randf_range(-45.0, 45.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 7.0, HALF_X + 16.0))
 		var tz = rng.randf_range(-42.0, -HALF_Z - 7.0) if side == 0 else rng.randf_range(-27.0, 21.0)
+		if side == 0 and absf(tx) < 20.0:
+			tx += 22.0 * (1.0 if tx >= 0.0 else -1.0)
 		var s = rng.randf_range(2.0, 3.1)
 		var root_xf = Transform3D(Basis.from_euler(Vector3(0, rng.randf_range(0, TAU), 0)).scaled(Vector3.ONE * s), Vector3(tx, 0, tz))
 		_append_cyl_to_st(st_wood, 0.22, 0.52, 5.2, 5, root_xf * Transform3D(Basis.from_euler(Vector3(0.07, 0, -0.05)), Vector3(0, 2.6, 0)))

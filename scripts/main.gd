@@ -756,6 +756,8 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 
 	RoomAmbience.build(_room_props, arena, coord, str(room["type"]))
 	preload("res://scripts/cave_decor.gd").build(_room_props, arena, coord, str(room["type"]))
+	if str(room["type"]) == "start":
+		_room_props.add_child(preload("res://scripts/start_sky.gd").new())
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
 

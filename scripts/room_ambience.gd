@@ -115,7 +115,7 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 		statue.add_child(shape)
 
 	# rayos de luz que entran del techo
-	for i in rng.randi_range(2, 3):
+	for i in (0 if type == "start" else rng.randi_range(2, 3)):   # en el inicio alumbra la luna
 		var at := Vector3(rng.randf_range(-22.0, 22.0), 0, rng.randf_range(-13.0, 12.0))
 		var ray := _mesh(parent, _ray, _ray_mat, at + Vector3(0, 4.8, -0.9))
 		ray.rotation.x = deg_to_rad(11.0)
