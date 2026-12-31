@@ -2,17 +2,28 @@ extends Node3D
 # Catknight: gatito clarito y su stand de esgrima (estocadas, barrido y ráfaga).
 
 const FLURRY_COOLDOWN := 10.0
+const FLURRY_STABS := 16
+const CINE_TIME := 1.9
 
 var player: Node = null
 var cooldown: float = 0.0
 var _body: Node3D
 var _arm: Node3D
+var _shards: Node3D
+var _pool: Dictionary = {}
 var _combo: int = 0
 var _busy: float = 0.0
 var _flurry_left: int = 0
 var _flurry_timer: float = 0.0
 var _aim := Vector3.FORWARD
 var _time: float = 0.0
+var _cine: float = -1.0   # tiempo de la animación; -1 = sin animación
+var _cam_from: Transform3D
+var _cam_to: Transform3D
+var _bars: CanvasLayer
+var _old_yaw: float = 0.0
+var _hidden: Array = []
+var _letter_timer: float = 0.0
 static var _mats: Dictionary = {}
 
 static func _mat(c: Color) -> StandardMaterial3D:
@@ -37,11 +48,69 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, rot: Vec
 	parent.add_child(mi)
 	return mi
 
-# Gatito aparentemente normal, color crema con pañuelo azul
+# Cubo low poly: cada cara con su propio tono (luz falsa)
+static func _solid(parent: Node3D, size: Vector3, pos: Vector3, c: Color, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var key := "s%s%s" % [size, c]
+	if not _mats.has(key):
+		var bm := BoxMesh.new()
+		bm.size = size
+		var a := bm.get_mesh_arrays()
+		var colors := PackedColorArray()
+		for n in a[Mesh.ARRAY_NORMAL]:
+			var light := clampf(0.82 + n.y * 0.22 + n.x * 0.10 + n.z * 0.12, 0.55, 1.08)
+			colors.append(Color(c.r * light, c.g * light, c.b * light))
+		a[Mesh.ARRAY_COLOR] = colors
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_mats[key] = mesh
+	if not _mats.has("fur"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		_mats["fur"] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mats[key]
+	mi.material_override = _mats["fur"]
+	mi.position = pos
+	mi.rotation_degrees = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+# Une los cubos hijos de un nodo en una sola malla (menos dibujados)
+static func _merge(node: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var found := false
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			st.append_from(child.mesh, 0, child.transform)
+			node.remove_child(child)
+			child.free()
+			found = true
+	if found:
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = _mats["fur"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(mi)
+
+static func _ear(parent: Node3D, side: float, c: Color, size: Vector3, pos: Vector3) -> void:
+	var mesh := PrismMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(c)
+	mi.position = pos
+	mi.rotation_degrees = Vector3(0, 0, -side * 56.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+# Gatito crema cabezón: orejas enormes, ojos grandes y hocico blanco
 static func build_rig() -> Dictionary:
-	var fur := Color(0.96, 0.84, 0.62)
-	var light := Color(1.0, 0.95, 0.83)
-	var shade := Color(0.83, 0.66, 0.42)
+	var fur := Color(0.88, 0.72, 0.50)
+	var light := Color(0.97, 0.90, 0.78)
+	var stripe := Color(0.72, 0.52, 0.32)
 	var root = Node3D.new()
 	var pivot = func(parent: Node3D, pos: Vector3) -> Node3D:
 		var n = Node3D.new()
@@ -49,72 +118,135 @@ static func build_rig() -> Dictionary:
 		parent.add_child(n)
 		return n
 	var body: Node3D = pivot.call(root, Vector3(0, 0.68, 0))
-	_box(body, Vector3(0.40, 0.50, 0.28), Vector3(0, 0.20, 0), fur)
-	_box(body, Vector3(0.24, 0.32, 0.03), Vector3(0, 0.14, 0.145), light)
-	_box(body, Vector3(0.44, 0.09, 0.32), Vector3(0, 0.44, 0), Color(0.20, 0.38, 0.85))
-	_box(body, Vector3(0.56, 0.44, 0.42), Vector3(0, 0.70, 0.02), fur)
-	_box(body, Vector3(0.28, 0.15, 0.06), Vector3(0, 0.57, 0.24), light)
-	_box(body, Vector3(0.08, 0.05, 0.03), Vector3(0, 0.63, 0.28), Color(0.95, 0.55, 0.55))
-	var eyes: MeshInstance3D
+	_solid(body, Vector3(0.40, 0.58, 0.30), Vector3(0, 0.15, 0), fur)
+	_solid(body, Vector3(0.24, 0.40, 0.03), Vector3(0, 0.12, 0.16), light)
+	var neck: Node3D = pivot.call(body, Vector3(0, 0.46, 0))
+	var head_n: Node3D = pivot.call(neck, Vector3(0, -0.46, 0))
+	_solid(head_n, Vector3(0.68, 0.52, 0.46), Vector3(0, 0.71, 0.01), fur)
+	_solid(head_n, Vector3(0.68, 0.14, 0.02), Vector3(0, 0.52, 0.245), light)
+	for x in [-0.22, 0.0, 0.22]:
+		_solid(head_n, Vector3(0.07, 0.13, 0.02), Vector3(x, 0.90, 0.245), stripe)
 	for side in [-1.0, 1.0]:
-		eyes = _box(body, Vector3(0.10, 0.11, 0.03), Vector3(side * 0.14, 0.73, 0.235), Color(0.12, 0.10, 0.16))
-		_box(body, Vector3(0.035, 0.035, 0.02), Vector3(side * 0.14 - 0.02, 0.76, 0.255), Color.WHITE)
-		_box(body, Vector3(0.16, 0.18, 0.09), Vector3(side * 0.19, 0.99, 0), fur)
-		_box(body, Vector3(0.08, 0.10, 0.02), Vector3(side * 0.19, 0.98, 0.05), Color(0.95, 0.65, 0.62))
-		_box(body, Vector3(0.05, 0.12, 0.03), Vector3(side * 0.06, 0.88, 0.235), shade)
-	var arm_l: Node3D = pivot.call(body, Vector3(-0.26, 0.40, 0))
-	var arm_r: Node3D = pivot.call(body, Vector3(0.26, 0.40, 0))
+		_solid(head_n, Vector3(0.14, 0.11, 0.08), Vector3(side * 0.07, 0.585, 0.265), Color(1.0, 0.97, 0.90))
+	_box(head_n, Vector3(0.065, 0.04, 0.03), Vector3(0, 0.625, 0.305), Color(0.83, 0.50, 0.47))
+	_box(head_n, Vector3(0.012, 0.05, 0.02), Vector3(0, 0.585, 0.30), Color(0.45, 0.30, 0.22))
+	var eyes: MeshInstance3D
+	var eyes_n: Node3D = pivot.call(head_n, Vector3(0, 0.715, 0))
+	var ears: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var x: float = side * 0.155
+		_solid(eyes_n, Vector3(0.17, 0.17, 0.04), Vector3(x, 0.0, 0.245), Color(0.30, 0.36, 0.30))
+		eyes = _solid(eyes_n, Vector3(0.13, 0.14, 0.04), Vector3(x, 0.0, 0.26), Color(0.05, 0.06, 0.08))
+		_box(eyes_n, Vector3(0.036, 0.036, 0.01), Vector3(x - 0.026, 0.033, 0.285), Color.WHITE)
+		_box(eyes_n, Vector3(0.017, 0.017, 0.01), Vector3(x + 0.028, -0.025, 0.285), Color(0.75, 0.85, 0.9))
+		var ear: Node3D = pivot.call(head_n, Vector3(side * 0.27, 0.86, 0))
+		ears.append(ear)
+		_ear(ear, side, fur, Vector3(0.42, 0.46, 0.09), Vector3(side * 0.13, 0.06, -0.01))
+		_ear(ear, side, Color(0.56, 0.48, 0.46), Vector3(0.28, 0.33, 0.02), Vector3(side * 0.125, 0.055, 0.042))
+	# gorrita blanca con visera
+	var white := Color(0.97, 0.97, 1.0)
+	_solid(head_n, Vector3(0.48, 0.15, 0.40), Vector3(0, 1.04, 0.0), white)
+	_solid(head_n, Vector3(0.36, 0.07, 0.30), Vector3(0, 1.14, -0.01), white)
+	_solid(head_n, Vector3(0.44, 0.035, 0.20), Vector3(0, 0.985, 0.28), white)
+	_solid(head_n, Vector3(0.49, 0.035, 0.41), Vector3(0, 0.985, 0.0), Color(0.72, 0.74, 0.82))
+	var arm_l: Node3D = pivot.call(body, Vector3(-0.24, 0.34, 0))
+	var arm_r: Node3D = pivot.call(body, Vector3(0.24, 0.34, 0))
 	for arm in [arm_l, arm_r]:
-		_box(arm, Vector3(0.12, 0.34, 0.13), Vector3(0, -0.15, 0), fur)
-		_box(arm, Vector3(0.14, 0.09, 0.15), Vector3(0, -0.34, 0.01), light)
+		_solid(arm, Vector3(0.13, 0.36, 0.14), Vector3(0, -0.16, 0), fur)
+		_solid(arm, Vector3(0.15, 0.11, 0.17), Vector3(0, -0.37, 0.01), light)
 	var leg_l: Node3D = pivot.call(root, Vector3(-0.11, 0.62, 0))
 	var leg_r: Node3D = pivot.call(root, Vector3(0.11, 0.62, 0))
 	for leg in [leg_l, leg_r]:
-		_box(leg, Vector3(0.15, 0.56, 0.17), Vector3(0, -0.28, 0), fur)
-		_box(leg, Vector3(0.17, 0.09, 0.23), Vector3(0, -0.57, 0.03), light)
+		_solid(leg, Vector3(0.18, 0.54, 0.20), Vector3(0, -0.27, 0), fur)
+		_solid(leg, Vector3(0.20, 0.11, 0.27), Vector3(0, -0.57, 0.04), light)
 	var tail: Node3D = pivot.call(body, Vector3(0, -0.02, -0.14))
-	_box(tail, Vector3(0.10, 0.10, 0.30), Vector3(0, 0.05, -0.14), fur, Vector3(25, 0, 0))
-	_box(tail, Vector3(0.10, 0.30, 0.10), Vector3(0, 0.26, -0.30), shade)
+	_box(tail, Vector3(0.09, 0.09, 0.30), Vector3(0, 0.05, -0.14), fur, Vector3(25, 0, 0))
+	_box(tail, Vector3(0.09, 0.28, 0.09), Vector3(0, 0.25, -0.29), stripe)
 	var cape: Node3D = pivot.call(body, Vector3(0, 0.36, -0.13))
 	var cape2: Node3D = pivot.call(cape, Vector3.ZERO)
 	var cape3: Node3D = pivot.call(cape2, Vector3.ZERO)
 	return {"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r, "cape": cape, "cape_s2": cape2,
-		"cape_s3": cape3, "leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes}
+		"cape_s3": cape3, "leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes, "neck": neck, "eyes_n": eyes_n, "ears": ears}
 
-# El stand: caballero fantasma con florete
+# El stand: coloso de obsidiana con cuernos, capa rasgada y mandoble de cristal
 static func build_stand() -> Dictionary:
-	var silver := Color(0.75, 0.82, 0.95, 0.78)
-	var blue := Color(0.25, 0.45, 1.0, 0.70)
-	var gold := Color(1.0, 0.82, 0.30, 0.9)
+	var armor := Color(0.20, 0.21, 0.30)
+	var plate := Color(0.46, 0.50, 0.62)
+	var bone := Color(1.0, 0.76, 0.22)   # oro
+	var crystal := Color(0.45, 0.95, 1.0)
+	var cloth := Color(0.45, 0.06, 0.16)
 	var root = Node3D.new()
 	var body = Node3D.new()
+	body.scale = Vector3.ONE * 1.12
 	root.add_child(body)
-	_box(body, Vector3(0.62, 0.55, 0.36), Vector3(0, 1.35, 0), silver)
-	_box(body, Vector3(0.12, 0.44, 0.02), Vector3(0, 1.35, 0.19), gold)
-	_box(body, Vector3(0.36, 0.25, 0.26), Vector3(0, 0.96, 0), blue)
-	_box(body, Vector3(0.24, 0.24, 0.18), Vector3(0, 0.72, -0.05), Color(0.35, 0.60, 1.0, 0.45))
-	_box(body, Vector3(0.12, 0.22, 0.10), Vector3(0, 0.50, -0.14), Color(0.45, 0.75, 1.0, 0.25))
-	_box(body, Vector3(0.48, 0.44, 0.44), Vector3(0, 1.92, 0), silver)
-	_box(body, Vector3(0.36, 0.07, 0.02), Vector3(0, 1.94, 0.23), Color(0.3, 1.0, 1.0))
-	_box(body, Vector3(0.08, 0.30, 0.34), Vector3(0, 2.24, -0.06), blue)
+	_solid(body, Vector3(0.90, 0.46, 0.44), Vector3(0, 1.55, 0), armor)
+	_solid(body, Vector3(0.62, 0.20, 0.10), Vector3(0, 1.64, 0.24), plate)
+	_solid(body, Vector3(0.20, 0.20, 0.06), Vector3(0, 1.52, 0.29), crystal, Vector3(0, 0, 45))
+	_solid(body, Vector3(0.40, 0.28, 0.30), Vector3(0, 1.18, 0), plate)
+	_solid(body, Vector3(0.56, 0.16, 0.40), Vector3(0, 0.98, 0), armor)
+	for i in 3:   # humo espectral en vez de piernas
+		_solid(body, Vector3(0.34 - i * 0.09, 0.20, 0.24 - i * 0.05), Vector3(0, 0.76 - i * 0.22, -i * 0.10), Color(0.34 + i * 0.1, 0.20 + i * 0.18, 0.60 + i * 0.12))
+	# yelmo con cuernos
+	_solid(body, Vector3(0.42, 0.40, 0.40), Vector3(0, 2.04, 0.02), armor)
+	_solid(body, Vector3(0.46, 0.10, 0.44), Vector3(0, 2.22, 0.02), plate)
+	_solid(body, Vector3(0.32, 0.06, 0.02), Vector3(0, 2.07, 0.23), crystal)
+	_solid(body, Vector3(0.06, 0.18, 0.02), Vector3(0, 1.93, 0.23), crystal)
 	for side in [-1.0, 1.0]:
-		_box(body, Vector3(0.13, 0.20, 0.08), Vector3(side * 0.18, 2.19, 0.06), silver)
-		_box(body, Vector3(0.28, 0.18, 0.40), Vector3(side * 0.44, 1.60, 0), gold)
-	_box(body, Vector3(0.15, 0.55, 0.15), Vector3(-0.46, 1.28, -0.08), silver, Vector3(35, 0, -18))
+		_solid(body, Vector3(0.34, 0.13, 0.13), Vector3(side * 0.34, 2.24, 0), bone, Vector3(0, 0, side * 24))
+		_solid(body, Vector3(0.10, 0.36, 0.10), Vector3(side * 0.52, 2.45, 0), bone, Vector3(0, 0, -side * 10))
+		# hombreras enormes con cristales
+		_solid(body, Vector3(0.52, 0.34, 0.54), Vector3(side * 0.66, 1.76, 0), plate, Vector3(0, 0, -side * 14))
+		_solid(body, Vector3(0.56, 0.08, 0.58), Vector3(side * 0.67, 1.60, 0), bone, Vector3(0, 0, -side * 14))
+		_solid(body, Vector3(0.13, 0.36, 0.13), Vector3(side * 0.74, 2.02, 0), crystal, Vector3(0, 45, -side * 22))
+	# capa rasgada
+	_solid(body, Vector3(1.00, 0.70, 0.06), Vector3(0, 1.38, -0.30), cloth, Vector3(10, 0, 0))
+	for i in 5:
+		_solid(body, Vector3(0.17, 0.36 + (i % 2) * 0.28, 0.05), Vector3((i - 2) * 0.21, 0.88 - (i % 2) * 0.14, -0.40), cloth, Vector3(14, 0, (i - 2) * 4))
+	# brazo libre
+	_solid(body, Vector3(0.18, 0.50, 0.20), Vector3(-0.66, 1.34, 0.04), armor, Vector3(-18, 0, -8))
+	_solid(body, Vector3(0.28, 0.28, 0.30), Vector3(-0.71, 1.02, 0.16), plate)
+	var gold_hi := Color(1.0, 0.92, 0.55)
+	var shine := Color(0.90, 0.95, 1.0)
+	_solid(body, Vector3(0.94, 0.07, 0.48), Vector3(0, 1.80, 0), bone)
+	_solid(body, Vector3(0.60, 0.06, 0.44), Vector3(0, 0.98, 0), bone)
+	_solid(body, Vector3(0.14, 0.14, 0.05), Vector3(0, 0.98, 0.23), gold_hi, Vector3(0, 0, 45))
+	_solid(body, Vector3(0.07, 0.24, 0.02), Vector3(0, 2.34, 0.23), gold_hi)
+	_solid(body, Vector3(0.05, 0.30, 0.02), Vector3(-0.30, 1.54, 0.23), shine, Vector3(0, 0, -30))
+	_solid(body, Vector3(0.32, 0.08, 0.34), Vector3(-0.71, 1.20, 0.12), bone, Vector3(-18, 0, -8))
+	for side in [-1.0, 1.0]:
+		_solid(body, Vector3(0.54, 0.06, 0.56), Vector3(side * 0.62, 1.93, 0), bone, Vector3(0, 0, -side * 14))
+		_solid(body, Vector3(0.30, 0.04, 0.02), Vector3(side * 0.66, 1.80, 0.28), shine, Vector3(0, 0, -side * 14))
+	_merge(body)
+	var shards = Node3D.new()
+	shards.position = Vector3(0, 1.5, 0)
+	body.add_child(shards)
+	for i in 4:
+		var ang := i * TAU / 4.0 + 0.4
+		_solid(shards, Vector3(0.09, 0.28, 0.09), Vector3(cos(ang) * 1.15, (i % 2) * 0.3 - 0.15, sin(ang) * 0.8), crystal, Vector3(0, 45, 20))
+	_merge(shards)
 	var arm = Node3D.new()
-	arm.position = Vector3(0.44, 1.48, 0)
+	arm.position = Vector3(0.66, 1.52, 0)
 	body.add_child(arm)
-	_box(arm, Vector3(0.15, 0.15, 0.50), Vector3(0, 0, 0.24), silver)
-	_box(arm, Vector3(0.26, 0.26, 0.06), Vector3(0, 0, 0.55), gold)
-	_box(arm, Vector3(0.045, 0.045, 1.35), Vector3(0, 0, 1.25), Color(0.90, 1.0, 1.0))
-	return {"root": root, "body": body, "arm": arm}
+	_solid(arm, Vector3(0.20, 0.20, 0.46), Vector3(0, 0, 0.20), armor)
+	_solid(arm, Vector3(0.28, 0.28, 0.24), Vector3(0, 0, 0.48), plate)
+	_solid(arm, Vector3(0.62, 0.12, 0.10), Vector3(0, 0, 0.66), bone)
+	_solid(arm, Vector3(0.06, 0.24, 1.40), Vector3(0, 0, 1.40), crystal)
+	_solid(arm, Vector3(0.08, 0.07, 1.30), Vector3(0, 0, 1.36), Color.WHITE)
+	_solid(arm, Vector3(0.05, 0.17, 0.17), Vector3(0, 0, 2.10), crystal, Vector3(45, 0, 0))
+	_solid(arm, Vector3(0.30, 0.30, 0.06), Vector3(0, 0, 0.36), bone)
+	_solid(arm, Vector3(0.14, 0.14, 0.10), Vector3(0.34, 0, 0.66), Color(1.0, 0.92, 0.55))
+	_solid(arm, Vector3(0.14, 0.14, 0.10), Vector3(-0.34, 0, 0.66), Color(1.0, 0.92, 0.55))
+	_merge(arm)
+	return {"root": root, "body": body, "arm": arm, "shards": shards}
 
 func _ready() -> void:
 	top_level = true
 	var parts := build_stand()
 	_body = parts["body"]
 	_arm = parts["arm"]
+	_shards = parts["shards"]
 	add_child(parts["root"])
+	_prewarm()
 	global_position = player.global_position
 
 func _aim_now() -> Vector3:
@@ -124,7 +256,7 @@ func _aim_now() -> Vector3:
 
 # Click izquierdo: estocada, estocada, barrido
 func attack() -> void:
-	if _flurry_left > 0:
+	if _flurry_left > 0 or _cine >= 0.0:
 		return
 	_aim = _aim_now()
 	_combo = (_combo + 1) % 3
@@ -135,11 +267,10 @@ func attack() -> void:
 
 # Especial: lluvia de estocadas y barrido final
 func flurry() -> void:
-	if cooldown > 0.0 or _flurry_left > 0:
+	if cooldown > 0.0 or _flurry_left > 0 or _cine >= 0.0:
 		return
 	cooldown = FLURRY_COOLDOWN
-	_flurry_left = 10
-	_flurry_timer = 0.0
+	_start_cinematic()
 
 func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 	var bonus := 2 if player.mage_force_time > 0.0 else 0
@@ -152,56 +283,353 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 			continue
 		if d > 1.0 and (_aim.dot(to / d) < min_dot or (to - _aim * _aim.dot(to)).length() > side):
 			continue
+		_spark(e.global_position)
 		e.take_damage(damage + bonus)
 	get_tree().call_group("box_manager", "hit_boxes", player.global_position, _aim, radius, min_dot, side)
 
 func _stab(damage: int, offset: float) -> void:
 	_busy = 0.22
 	var side := Vector3(_aim.z, 0, -_aim.x)
-	global_position = player.global_position + _aim * 0.9 + side * (offset - 0.44)
+	global_position = player.global_position + _aim * 1.7 + side * (offset - 0.44)
 	rotation.y = atan2(_aim.x, _aim.z)
 	_arm.rotation = Vector3.ZERO
 	_arm.position.z = -0.45
 	create_tween().tween_property(_arm, "position:z", 0.75, 0.07).set_ease(Tween.EASE_OUT)
-	_streak(player.global_position + side * offset, _aim, 4.5)
-	_hit(4.5, 0.6, 0.9, damage)
+	_thrust_fx(player.global_position + side * offset + _aim * 0.6)
+	_hit(6.0, 0.6, 1.2, damage)
 	SoundManager.play_hit()
 
 func _sweep(damage: int) -> void:
 	_busy = 0.34
-	global_position = player.global_position + _aim * 0.8
+	global_position = player.global_position + _aim * 1.6
 	rotation.y = atan2(_aim.x, _aim.z)
 	_arm.position.z = 0.1
 	_arm.rotation.y = 1.7
 	create_tween().tween_property(_arm, "rotation:y", -1.7, 0.16).set_trans(Tween.TRANS_QUAD)
-	for i in 9:
-		var dir := _aim.rotated(Vector3.UP, lerpf(1.7, -1.7, i / 8.0))
-		_streak(player.global_position + dir * 2.2, dir.rotated(Vector3.UP, -PI / 2.0), 0.9, i * 0.015)
-	_hit(3.8, -0.15, 10.0, damage)
+	_sweep_arc(Color(0.80, 0.93, 1.0))
+	_hit(5.4, -0.15, 10.0, damage)
 	SoundManager.play_laser()
 
-# Destello de la hoja
-func _streak(from: Vector3, dir: Vector3, length: float, delay: float = 0.0) -> void:
-	var line := _box(get_tree().current_scene, Vector3(0.09, 0.09, length), Vector3.ZERO, Color(0.75, 0.95, 1.0))
-	line.global_position = from + dir * length * 0.5 + Vector3(0, 0.9, 0)
-	line.rotation.y = atan2(dir.x, dir.z)
-	line.visible = delay == 0.0
-	var tw := line.create_tween()
-	tw.tween_interval(delay)
-	tw.tween_callback(line.show)
-	tw.tween_property(line, "scale", Vector3(0.05, 0.05, 1.15), 0.14)
-	tw.tween_callback(line.queue_free)
+# ---- Efectos pixel art estilo Minecraft ----
+static var _sweep_tex: Texture2D = null
+static var _pix: Dictionary = {}
+
+static func _pixel_tex(rows: Array) -> ImageTexture:
+	var img := Image.create_empty(String(rows[0]).length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			if row[x] == "#":
+				img.set_pixel(x, y, Color.WHITE)
+			elif row[x] == "g":
+				img.set_pixel(x, y, Color(0.45, 0.72, 1.0))
+	return ImageTexture.create_from_image(img)
+
+func _quad(tex: Texture2D, size: Vector2, frames: int = 1) -> MeshInstance3D:
+	var mesh := QuadMesh.new()
+	mesh.size = size
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.albedo_texture = tex
+	m.uv1_scale = Vector3(1.0 / frames, 1, 1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+static func _make_pix() -> void:
+	if _pix.has("go"):
+		return
+	_pix["thrust"] = _pixel_tex([
+		"..........gggg..........",
+		"....ggggggg####gg.......",
+		"gggg###############gg...",
+		"########################",
+		"gggg###############gg...",
+		"....ggggggg####gg.......",
+		"..........gggg..........",
+	])
+	_pix["spark"] = _pixel_tex([
+		"....#....", ".g..#..g.", "..g.#.g..", "...g#g...", "####.####",
+		"...g#g...", "..g.#.g..", ".g..#..g.", "....#....",
+	])
+	var art := [
+		"..........#..#", "...........#..#", ".##########", ".##########",
+		"........###", "........###", "........###", "........###", "........###",
+		"###########", "###########",
+	]
+	var img := Image.create_empty(17, art.size() + 2, false, Image.FORMAT_RGBA8)
+	for pass_n in 2:
+		for y in art.size():
+			var row: String = String(art[y]).rpad(15, ".")
+			for x in 15:
+				if row[x] != "#":
+					continue
+				if pass_n == 0:
+					img.fill_rect(Rect2i(x, y, 3, 3), Color.BLACK)
+				else:
+					img.set_pixel(x + 1, y + 1, Color.WHITE)
+	_pix["go"] = ImageTexture.create_from_image(img)
+
+# Cada efecto se crea una sola vez y luego se reutiliza
+func _fx(kind: String) -> Node3D:
+	var entry: Dictionary = _pool[kind]
+	entry.next = (entry.next + 1) % entry.nodes.size()
+	var holder: Node3D = entry.nodes[entry.next]
+	if holder.has_meta("tween"):
+		var old: Tween = holder.get_meta("tween")
+		old.kill()
+	holder.visible = true
+	holder.scale = Vector3.ONE
+	var q: MeshInstance3D = holder.get_child(0)
+	q.material_override.albedo_color = Color.WHITE
+	return holder
+
+func _make_pool(kind: String, amount: int, tex: Texture2D, size: Vector2, frames: int = 1) -> void:
+	var nodes: Array[Node3D] = []
+	for i in amount:
+		var holder := Node3D.new()
+		holder.top_level = true
+		holder.visible = false
+		holder.add_child(_quad(tex, size, frames))
+		add_child(holder)
+		nodes.append(holder)
+	_pool[kind] = {"nodes": nodes, "next": 0}
+
+func _end(holder: Node3D, tw: Tween) -> void:
+	holder.set_meta("tween", tw)
+	tw.tween_callback(holder.hide)
+
+func _prewarm() -> void:
+	if _sweep_tex == null:
+		_sweep_tex = player._dia_make_sweep_texture()
+	_make_pix()
+	_make_pool("sweep", 2, _sweep_tex, Vector2(10, 10), 8)
+	_make_pool("thrust", 6, _pix["thrust"], Vector2(5.4, 1.0))
+	_make_pool("spark", 12, _pix["spark"], Vector2(1.1, 1.1))
+	_make_pool("go", 16, _pix["go"], Vector2(1.0, 0.77))
+	for holder in _pool["thrust"].nodes:
+		var q: MeshInstance3D = holder.get_child(0)
+		q.rotation_degrees.x = -90.0
+		q.position.x = 2.7
+	for holder in _pool["sweep"].nodes:
+		var q: MeshInstance3D = holder.get_child(0)
+		q.rotation_degrees.x = 90.0
+		q.position.z = 3.6
+	for kind in ["spark", "go"]:
+		for holder in _pool[kind].nodes:
+			var mat: StandardMaterial3D = holder.get_child(0).material_override
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mat.billboard_keep_scale = true
+			mat.no_depth_test = kind == "go"
+	# dibujar cada tipo casi invisible al empezar para compilar sus shaders
+	var warm: Array[Node3D] = []
+	for kind in _pool:
+		var holder: Node3D = _pool[kind].nodes[0]
+		holder.global_position = player.global_position + Vector3(0, 0.5, 0)
+		holder.get_child(0).material_override.albedo_color = Color(1, 1, 1, 0.01)
+		holder.visible = true
+		warm.append(holder)
+	for i in 4:
+		await get_tree().process_frame
+	for holder in warm:
+		holder.visible = false
+
+# Barrido de 8 cuadros acostado frente al gatito (mismo arte que el de Diamond)
+func _sweep_arc(tint: Color) -> void:
+	var holder := _fx("sweep")
+	holder.global_position = player.global_position + Vector3(0, 1.0, 0)
+	holder.rotation.y = atan2(_aim.x, _aim.z)
+	var mat: StandardMaterial3D = holder.get_child(0).material_override
+	mat.albedo_color = tint
+	var tw := holder.create_tween()
+	tw.tween_method(func(t: float): mat.uv1_offset.x = mini(int(t), 7) / 8.0, 0.0, 8.0, 0.32)
+	_end(holder, tw)
+
+# Estocada: punta pixelada que sale disparada
+func _thrust_fx(from: Vector3) -> void:
+	var holder := _fx("thrust")
+	holder.global_position = from + Vector3(0, 0.95, 0)
+	holder.rotation.y = atan2(_aim.x, _aim.z) - PI / 2.0   # el +X del dibujo apunta al frente
+	holder.scale = Vector3(0.3, 1, 1)
+	var mat: StandardMaterial3D = holder.get_child(0).material_override
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "scale", Vector3.ONE, 0.06)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.12)
+	_end(holder, tw)
+
+# Estrellita de golpe sobre cada enemigo alcanzado
+func _spark(at: Vector3) -> void:
+	var holder := _fx("spark")
+	holder.global_position = at + Vector3(randf_range(-0.3, 0.3), 1.2, randf_range(-0.3, 0.3))
+	holder.scale = Vector3.ONE * 0.4
+	var mat: StandardMaterial3D = holder.get_child(0).material_override
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "scale", Vector3.ONE * 1.3, 0.08)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.12)
+	_end(holder, tw)
+
+# ---- Animación del especial: el juego se congela y la cámara baja al frente ----
+func _start_cinematic() -> void:
+	var cam: Camera3D = player.camera
+	if not is_instance_valid(cam):
+		_flurry_left = FLURRY_STABS
+		return
+	_cine = 0.0
+	_letter_timer = 0.3
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	var cat: Vector3 = player.global_position
+	_cam_from = cam.global_transform
+	_cam_to = Transform3D(Basis(), cat + Vector3(0.5, 0.85, 4.0)).looking_at(cat + Vector3(0.15, 1.35, 0), Vector3.UP)
+	_old_yaw = player.visuals.rotation.y
+	_set_bars(true)
+	# ocultar el HUD mientras dura la animación
+	_hidden = get_tree().current_scene.find_children("*", "CanvasLayer", true, false).filter(
+		func(l): return l != _bars and l.visible and not String(l.name).begins_with("PS2"))
+	for layer in _hidden:
+		layer.visible = false
+	SoundManager.play_upgrade()
+
+func _process_cinematic(delta: float) -> void:
+	_cine += delta
+	_time += delta
+	var t := _cine
+	# 0.35 s de bajada, pose, 0.3 s de regreso
+	var k := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(CINE_TIME - 0.3, CINE_TIME, t))
+	player.camera.global_transform = _cam_from.interpolate_with(_cam_to, k)
+	_pose_kitten(smoothstep(0.1, 0.4, t))
+	# el stand se alza detrás del gatito
+	var rise := smoothstep(0.45, 0.9, t)
+	global_position = player.global_position + Vector3(0.95, -1.6 + rise * 1.9, -1.3)
+	rotation.y = -0.25
+	visible = t > 0.45
+	_shards.rotation.y += delta * 4.0
+	_arm.rotation = Vector3(-0.9, 0, 0).lerp(Vector3(-0.15, -0.4, 0), rise)
+	_letter_timer -= delta
+	if _letter_timer <= 0.0 and t < CINE_TIME - 0.4:
+		_letter_timer = 0.12
+		_menacing()
+	if t >= CINE_TIME:
+		_end_cinematic()
+		_flurry_left = FLURRY_STABS
+		_flurry_timer = 0.0
+
+# Pose: de lado, mentón abajo, mano en la cadera y la patita señalando a la cámara
+func _pose_kitten(w: float) -> void:
+	var rig: Dictionary = player._cat_rig
+	player.visuals.rotation.y = lerp_angle(_old_yaw, -0.45, w)
+	rig["body"].rotation = Vector3(-0.06, 0, 0.10) * w
+	rig["neck"].rotation = Vector3(0.16, 0.40, -0.14) * w
+	rig["arm_r"].rotation = Vector3(-1.38, 0.95, 0.0) * w
+	rig["arm_r"].scale = Vector3.ONE.lerp(Vector3(1.4, 1.25, 1.4), w)
+	rig["arm_l"].rotation = Vector3(0.25, 0, -0.75) * w
+	rig["leg_l"].rotation = Vector3(0, 0, -0.16) * w
+	rig["leg_r"].rotation = Vector3(0, 0, 0.16) * w
+	rig["eyes_n"].scale.y = lerpf(1.0, 0.45, w)
+
+func _end_cinematic() -> void:
+	_cine = -1.0
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
+	get_tree().paused = false
+	_set_bars(false)
+	for layer in _hidden:
+		if is_instance_valid(layer):
+			layer.visible = true
+	_hidden.clear()
+	player.camera.global_transform = _cam_from
+	var rig: Dictionary = player._cat_rig
+	rig["arm_r"].scale = Vector3.ONE
+	rig["body"].rotation = Vector3.ZERO
+	for kind in _pool:   # quitar las letras que queden
+		if kind == "go":
+			for holder in _pool[kind].nodes:
+				holder.hide()
+
+func _set_bars(on: bool) -> void:
+	if _bars == null:
+		_bars = CanvasLayer.new()
+		_bars.layer = 20
+		add_child(_bars)
+		for top in [true, false]:
+			var bar := ColorRect.new()
+			bar.color = Color.BLACK
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+			if top:
+				bar.offset_bottom = 70.0
+			else:
+				bar.offset_top = -70.0
+			_bars.add_child(bar)
+	_bars.visible = on
+
+func _exit_tree() -> void:
+	if _cine >= 0.0:   # no dejar el juego congelado si se sale a mitad
+		get_tree().paused = false
+
+# Animaciones propias del gatito (corren después de las del jugador)
+func _animate_kitten() -> void:
+	var rig: Dictionary = player._cat_rig
+	if not rig.has("neck"):
+		return
+	var moving: bool = player.velocity.length() > 0.4
+	var neck: Node3D = rig["neck"]
+	neck.rotation.z = sin(_time * (9.0 if moving else 1.7)) * (0.07 if moving else 0.09)
+	neck.rotation.x = 0.08 if moving else sin(_time * 2.3) * 0.04
+	var blink := fmod(_time, 3.2)
+	rig["eyes_n"].scale.y = 0.12 if blink < 0.11 else 1.0
+	var twitch := sin(_time * 30.0) * 0.22 if fmod(_time, 4.1) < 0.25 else 0.0
+	rig["ears"][0].rotation.z = twitch
+	rig["ears"][1].rotation.z = -sin(_time * 2.0) * 0.04
+	rig["tail"].rotation.y = sin(_time * (11.0 if moving else 3.0)) * 0.45
+	if _flurry_left > 0:   # mientras controlas el ataque sigue señalando
+		neck.rotation = Vector3(0.10, 0.0, -0.10)
+		rig["arm_r"].rotation = Vector3(-1.55, 0, 0.05)
+		rig["arm_l"].rotation = Vector3(0.25, 0, -0.75)
+		rig["eyes_n"].scale.y = 0.55
+	elif _busy > 0.0:   # señala al enemigo cuando ataca el stand
+		rig["arm_r"].rotation = Vector3(-1.55, 0, 0.05)
+		rig["body"].rotation.z = -0.08
+	else:
+		rig["body"].rotation.z = 0.0
+
+# Letras "go" de JoJo dibujadas en pixel art (sin depender de la fuente)
+func _menacing() -> void:
+	var holder := _fx("go")
+	var at: Vector3 = player.global_position + Vector3([-1.0, 1.0].pick_random() * randf_range(0.8, 1.8), randf_range(0.9, 2.2), randf_range(-0.6, 0.4))
+	holder.global_position = at
+	holder.scale = Vector3.ONE * randf_range(0.6, 0.95) * (0.55 if _cine >= 0.0 else 1.0)
+	var mat: StandardMaterial3D = holder.get_child(0).material_override
+	mat.albedo_color = Color(0.75, 0.35, 1.0)
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "global_position", at + Vector3(0, 0.7, 0), 0.8)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.3).set_delay(0.5)
+	_end(holder, tw)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
+	if _cine >= 0.0:
+		_process_cinematic(delta)
+		return
 	_time += delta
+	_shards.rotation.y += delta * 1.8
 	cooldown = maxf(0.0, cooldown - delta)
 	_busy = maxf(0.0, _busy - delta)
+	_animate_kitten()
+	_letter_timer -= delta
+	if _flurry_left > 0 and _letter_timer <= 0.0:
+		_letter_timer = 0.24
+		_menacing()
 	if _flurry_left > 0:
 		_flurry_timer -= delta
 		if _flurry_timer <= 0.0:
-			_flurry_timer = 0.11
+			_flurry_timer = 0.16
 			_flurry_left -= 1
 			_aim = _aim_now()
 			if _flurry_left == 0:
