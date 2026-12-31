@@ -14,7 +14,7 @@ const HALF_Z: float = 20.0
 const DOOR_WIDTH: float = 4.4
 const WALL_HEIGHT: float = 4.4
 const WALL_THICK: float = 1.4
-const LOW_WALL_SOUTH: float = 3.8   # el muro sur queda bajo para no tapar la cámara
+const LOW_WALL_SOUTH: float = WALL_HEIGHT   # con la cámara al hombro las cuatro paredes son altas
 
 var world_env: WorldEnvironment = null
 var env_res: Environment = null
@@ -53,6 +53,28 @@ func _ready() -> void:
 	_obstacles_group.name = "RoomObstacles"
 	add_child(_obstacles_group)
 
+func _night_sky() -> ImageTexture:
+	var img := Image.create_empty(512, 256, false, Image.FORMAT_RGB8)
+	for y in 256:
+		var k := clampf(y / 128.0, 0.0, 1.0)
+		var col := Color(0.012, 0.008, 0.035).lerp(Color(0.17, 0.08, 0.21), k * k)
+		img.fill_rect(Rect2i(0, y, 512, 1), col)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	for i in 420:
+		var at := Vector2i(rng.randi_range(0, 510), rng.randi_range(0, 108))
+		var b := rng.randf_range(0.35, 1.0)
+		img.set_pixelv(at, Color(b, b, minf(1.0, b * 1.15)))
+	for y in range(-14, 15):   # luna roja
+		for x in range(-14, 15):
+			var d := Vector2(x, y).length()
+			if d <= 14.0:
+				var shade := Color(0.95, 0.62, 0.52) if d < 11.0 else Color(0.75, 0.30, 0.30)
+				if Vector2(x + 4, y - 3).length() < 4.0 or Vector2(x - 5, y + 5).length() < 3.0:
+					shade = shade.darkened(0.2)
+				img.set_pixel(150 + x, 66 + y, shade)
+	return ImageTexture.create_from_image(img)
+
 func _setup_environment() -> void:
 	env_res = Environment.new()
 	env_res.background_mode = Environment.BG_COLOR
@@ -64,6 +86,16 @@ func _setup_environment() -> void:
 	env_res.fog_enabled = true
 	env_res.fog_light_color = Color(0.085, 0.075, 0.14)
 	env_res.fog_density = 0.013
+
+	# cielo nocturno para cuando se mira hacia arriba
+	var sky := Sky.new()
+	var panorama := PanoramaSkyMaterial.new()
+	panorama.panorama = _night_sky()
+	sky.sky_material = panorama
+	env_res.sky = sky
+	env_res.background_mode = Environment.BG_SKY
+	env_res.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env_res.fog_sky_affect = 0.0
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -104,6 +136,8 @@ func _setup_collision_walls() -> void:
 		var box = BoxShape3D.new()
 		box.size = w["size"]
 		col.shape = box
+		if w["pos"].x == 0.0 and w["pos"].z == 0.0:
+			body.add_to_group("camera_ignore")   # el tope invisible no frena la cámara
 		body.add_child(col)
 		add_child(body)
 
@@ -319,7 +353,7 @@ func _build_doors() -> void:
 
 		# Marco de puerta + reja que sube/baja
 		var frame = Node3D.new(); root.add_child(frame)
-		if dir != "S":
+		if true:
 			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.4, 0.6, WALL_THICK + 0.15), Vector3(0, WALL_HEIGHT + 0.1, 0), gold)
 		var gate = Node3D.new(); frame.add_child(gate)
 		if _gate_mesh == null:
@@ -361,7 +395,7 @@ func set_doors(connections: Dictionary, locked: bool, boss_locked: bool = false)
 		var kind: String = connections.get(dir, "")
 		art.visible = kind != "" and kind != "secret"
 		if art.visible:
-			art.mesh = preload("res://scripts/door_art.gd").get_mesh(kind, dir == "S")
+			art.mesh = preload("res://scripts/door_art.gd").get_mesh(kind, false)
 		if kind == "boss":
 			info["gate"].scale = Vector3(1.0, 0.95 if dir == "S" else 1.3, 1.0)
 		else:
@@ -684,16 +718,21 @@ func exit_limbo_mode() -> void:
 
 # Vuelve translúcido el pilar que tape al gato o a un perro
 func _fade_pillars() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
 	var targets: Array = get_tree().get_nodes_in_group("enemies")
 	if is_instance_valid(Main.player_ref):
 		targets.append(Main.player_ref)
+	var eye := Vector2(cam.global_position.x, cam.global_position.z)
 	for body in _obstacles_group.get_children():
-		var hide := false
+		if not body.is_in_group("camera_ignore"):
+			body.add_to_group("camera_ignore")
+		var spot := Vector2(body.global_position.x, body.global_position.z)
+		var hide := eye.distance_to(spot) < 2.2
 		for t in targets:
-			var off: Vector3 = body.global_position - t.global_position
-			if is_instance_valid(Main.player_ref):
-				off = off.rotated(Vector3.UP, -Main.player_ref.cam_yaw)
-			if off.z > 0.6 and off.z < 4.8 and absf(off.x) < 2.1:
+			var to := Vector2(t.global_position.x, t.global_position.z)
+			if Geometry2D.get_closest_point_to_segment(spot, eye, to).distance_to(spot) < 1.6 and spot.distance_to(to) > 1.3:
 				hide = true
 				break
 		if body.get_meta("ghost", false) == hide:

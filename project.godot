@@ -13,7 +13,7 @@ config_version=5
 config/name="Fuck de dogs"
 run/main_scene="res://scenes/splash_screen.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-run/max_fps=60
+run/max_fps=0
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
 config/icon="res://assets/icons/game_icon.png"
@@ -29,11 +29,15 @@ window/size/viewport_width=1024
 window/size/viewport_height=768
 window/size/mode=2
 window/stretch/mode="canvas_items"
-window/vsync/vsync_mode=0
+window/vsync/vsync_mode=1
 
 [gui]
 
 theme/custom_font="res://assets/fonts/cripta_ps2.ttf"
+
+[physics]
+
+common/physics_interpolation=true
 
 [rendering]
 

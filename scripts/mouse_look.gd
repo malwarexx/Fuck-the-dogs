@@ -52,7 +52,7 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
 	_cross.visible = locked and not menu
-	_cross.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.36)
+	_cross.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 
 func _input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and Controls.matches_event("cam_lock", event):
@@ -62,6 +62,7 @@ func _input(event: InputEvent) -> void:
 			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
 			player.tilt_camera(event.relative.y * SENSITIVITY)
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:   # sin bloquear: arrastra la rueda
+			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
 			player.tilt_camera(event.relative.y * SENSITIVITY)
 
 func _exit_tree() -> void:

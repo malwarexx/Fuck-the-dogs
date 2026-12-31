@@ -745,8 +745,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 			"E": sp = Vector3((Arena.HALF_X - 2.6), 0, 0)
 		player.global_position = sp
 		if is_instance_valid(player.camera):
-			var off = player.get_camera_base_offset() / player.camera_zoom
-			player.camera.global_position = sp + off
+			player.snap_camera()
 
 	var conns = _get_room_connections(coord)
 	wave_label.text = room["name"]
@@ -1638,7 +1637,7 @@ func _run_boss_cinematic(boss: Node3D) -> void:
 		player.global_position = Vector3(0, 0, 7.0)
 		if is_instance_valid(cam):
 			cam.h_offset = 0.0; cam.v_offset = 0.0
-			cam.global_position = player.global_position + (player.get_camera_base_offset() / player.camera_zoom)
+			cam.global_position = player.global_position + player.cam_offset()
 			cam.look_at(player.global_position + Vector3(0, 0.55, 0), Vector3.UP)
 	if is_instance_valid(boss):
 		boss.is_cinematic = false; boss.set_angry_eyes(false)
@@ -1784,7 +1783,7 @@ func _on_boss_defeat_started(boss: Node3D) -> void:
 
 	if is_instance_valid(cin_layer): cin_layer.queue_free()
 	if is_instance_valid(player):
-		var back_pos = player.global_position + (player.get_camera_base_offset() / player.camera_zoom)
+		var back_pos = player.global_position + player.cam_offset()
 		if is_instance_valid(cam):
 			cam.global_position = back_pos
 			cam.look_at(player.global_position + Vector3(0, 0.55, 0), Vector3.UP)
@@ -1898,7 +1897,8 @@ func _show_floor_chain_sign(title_text: String, subtitle_text: String) -> void:
 
 	var sign_root = Node3D.new()
 	sign_root.name = "FloorSign3D"
-	sign_root.position = Vector3(0.0, 2.85, -4.15)
+	sign_root.position = Vector3(0.0, 4.2, -4.15)
+	sign_root.scale = Vector3.ONE * 0.55   # más pequeño y arriba, sin tapar la mira
 	sign_root.rotation = Vector3(-0.20, 0.0, -0.04)
 	player.camera.add_child(sign_root)
 
@@ -1943,13 +1943,13 @@ func _show_floor_chain_sign(title_text: String, subtitle_text: String) -> void:
 
 	var tw = create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(sign_root, "position:y", 0.0, 0.62).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sign_root, "position:y", 1.45, 0.62).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sign_root, "rotation:x", 0.08, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(sign_root, "rotation:z", 0.025, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.chain().tween_property(sign_root, "rotation", Vector3(-0.03, 0.0, -0.012), 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.chain().tween_property(sign_root, "rotation", Vector3.ZERO, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.chain().tween_interval(1.35)
-	tw.chain().tween_property(sign_root, "position:y", 3.25, 0.48).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.chain().tween_property(sign_root, "position:y", 4.6, 0.48).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(sign_root.queue_free)
 
 # ==============================================================================

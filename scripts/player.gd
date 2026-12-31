@@ -383,18 +383,65 @@ const DIA_BLOCK_PUSHBACK: float = 2.5 # cuÃƒÆ’Ã†â€™Ãƒâ€ Ã¢�
 @export var max_hp: int = 10
 @export var camera_zoom: float = 1.0
 var cam_yaw := 0.0
-var cam_pitch := 0.0                      # inclinación extra de la cámara
-const CAM_PITCH_MIN := deg_to_rad(-22.0)  # más rasante
-const CAM_PITCH_MAX := deg_to_rad(32.0)   # más desde arriba
+var cam_pitch := deg_to_rad(20.0)       # positivo = mirando hacia abajo
+const CAM_PITCH_MIN := deg_to_rad(-45.0)  # mirando al cielo
+const CAM_PITCH_MAX := deg_to_rad(68.0)   # casi desde arriba
+const CAM_DISTANCE := 7.5
+const CAM_SHOULDER := 1.25               # el gato queda a la izquierda de la mira
+var _cam_dist: float = CAM_DISTANCE
 
 func tilt_camera(amount: float) -> void:
 	cam_pitch = clampf(cam_pitch + amount, CAM_PITCH_MIN, CAM_PITCH_MAX)
-var _mouse_look: CanvasLayer = null
+
+func cam_look() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.RIGHT, -cam_pitch).rotated(Vector3.UP, cam_yaw)
+
+# cuánto recorre una esfera pequeña sin chocar con paredes (los pilares se ven translúcidos)
+func _cam_sweep(from: Vector3, motion: Vector3) -> float:
+	var shape := SphereShape3D.new()
+	shape.radius = 0.3
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), from)
+	query.motion = motion
+	query.collision_mask = 1
+	var skip: Array[RID] = [get_rid()]
+	for body in get_tree().get_nodes_in_group("camera_ignore") + get_tree().get_nodes_in_group("enemies"):
+		if body is CollisionObject3D:
+			skip.append(body.get_rid())
+	query.exclude = skip
+	return get_world_3d().direct_space_state.cast_motion(query)[0]
+
+# posición de la cámara al hombro, sin atravesar paredes ni suelo
+func _cam_solve(center: Vector3, delta: float) -> Vector3:
+	var pivot := center + Vector3(0, 2.0 + maxf(0.0, -cam_pitch) * 1.6, 0)
+	var right := Vector3.RIGHT.rotated(Vector3.UP, cam_yaw)
+	var shoulder := pivot + right * CAM_SHOULDER * _cam_sweep(pivot, right * CAM_SHOULDER)
+	var back := -cam_look() * (CAM_DISTANCE / camera_zoom)
+	var frac := _cam_sweep(shoulder, back)
+	if shoulder.y + back.y * frac < 0.45:
+		frac = (shoulder.y - 0.45) / -back.y
+	var free := back.length() * frac
+	# se acerca al instante y se aleja suave
+	_cam_dist = free if free < _cam_dist or delta <= 0.0 else lerpf(_cam_dist, free, minf(1.0, delta * 7.0))
+	var pos := shoulder + back.normalized() * _cam_dist
+	pos.x = clampf(pos.x, -Arena.HALF_X + 0.4, Arena.HALF_X - 0.4)
+	pos.z = clampf(pos.z, -Arena.HALF_Z + 0.4, Arena.HALF_Z - 0.4)
+	# contra una pared la cámara sube un poco para que el gato no tape la vista
+	pos.y += maxf(0.0, 4.5 - _cam_dist) * 0.45 * clampf(1.0 + cam_pitch * 2.0, 0.0, 1.0)
+	return pos
 
 func cam_offset() -> Vector3:
-	var off := _cam_base_offset / camera_zoom
-	var side := off.cross(Vector3.UP).normalized()
-	return off.rotated(side, cam_pitch).rotated(Vector3.UP, cam_yaw)
+	return _cam_solve(global_position, 0.0) - global_position
+
+func snap_camera() -> void:
+	reset_physics_interpolation()
+	if is_instance_valid(camera):
+		camera.global_position = _cam_solve(global_position, 0.0)
+		camera.look_at(camera.global_position + cam_look(), Vector3.UP)
+
+var _mouse_look: CanvasLayer = null
+
 
 @export var dash_speed: float = 25.0
 @export var dash_duration: float = 0.18
@@ -898,10 +945,16 @@ func _ready() -> void:
 
 	if camera:
 		camera.top_level = true
-		camera.fov = 42.0
+		camera.fov = 64.0
+		camera.near = 0.15
 		camera.far = 170.0
-		camera.global_position = global_position + cam_offset()
-		camera.look_at(global_position + Vector3(0, 0.6, 0), Vector3.UP)
+		camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		# solo el cuerpo se interpola: lo visual se anima cada fotograma
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		for child in get_children():
+			if child is Node3D:
+				child.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		snap_camera.call_deferred()
 
 func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
 	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
@@ -995,9 +1048,9 @@ func get_camera_base_offset() -> Vector3:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_zoom = clampf(camera_zoom + 0.1, 1.0, 1.8)
+			camera_zoom = clampf(camera_zoom + 0.1, 0.75, 1.8)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_zoom = clampf(camera_zoom - 0.1, 1.0, 1.8)
+			camera_zoom = clampf(camera_zoom - 0.1, 0.75, 1.8)
 		elif event.button_index == MOUSE_BUTTON_RIGHT and character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 			# El HUD anuncia [CLICK DERECHO] para la siesta: debe funcionar siempre,
 			# aunque el jugador haya reasignado la tecla de dash/especial.
@@ -1049,6 +1102,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif Controls.matches_event("weapon_4", event) and "bell_shotgun" in unlocked_weapons:
 			equip_weapon("bell_shotgun")
 
+# punto del suelo bajo la mira; si apuntas al cielo, hacia delante
+func _get_crosshair_pos() -> Vector3:
+	var flat := Vector3.FORWARD.rotated(Vector3.UP, cam_yaw)
+	var fallback := global_position + flat * 14.0 + Vector3(0, 0.78, 0)
+	if not is_instance_valid(camera):
+		return fallback
+	var mid := get_viewport().get_visible_rect().size * 0.5
+	var hit = _aim_plane.intersects_ray(camera.project_ray_origin(mid), camera.project_ray_normal(mid))
+	if hit == null:
+		return fallback
+	var off: Vector3 = hit - global_position
+	var ahead := off.dot(flat)
+	if ahead < 2.5:
+		return global_position + flat * 3.0 + Vector3(0, 0.78, 0)
+	return hit if ahead < 40.0 else fallback
+
 func _get_mouse_ground_pos() -> Vector3:
 	if not is_instance_valid(camera):
 		return global_position + Vector3(0, 0, -4)
@@ -1060,11 +1129,9 @@ func _get_mouse_ground_pos() -> Vector3:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(camera) and not is_cinematic_frozen:
-		var off := cam_offset()
-		# al girar libre la cámara sigue sin retraso
-		var follow := 1.0 if _mouse_look != null and _mouse_look.locked else minf(1.0, delta * 9.0)
-		camera.global_position = camera.global_position.lerp(global_position + off, follow)
-		camera.look_at(camera.global_position - off + Vector3(0, 0.55, 0), Vector3.UP)
+		var center := get_global_transform_interpolated().origin
+		camera.global_position = _cam_solve(center, delta)
+		camera.look_at(camera.global_position + cam_look(), Vector3.UP)
 
 	# FÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­sica de capa corre siempre (incluso en cinemÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡tica para que ondee!)
 	_update_cape_physics(delta)
@@ -1076,7 +1143,7 @@ func _process(delta: float) -> void:
 		return
 
 	if _mouse_look != null and _mouse_look.locked:
-		_aim_world = global_position + Vector3(0, 0, -6).rotated(Vector3.UP, cam_yaw)
+		_aim_world = _get_crosshair_pos()
 	else:
 		_aim_world = _get_mouse_ground_pos()
 	mage_force_time = maxf(0.0, mage_force_time - delta)
