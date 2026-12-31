@@ -96,6 +96,8 @@ func _wall_piece(theme: int, p: Vector3, side: int) -> void:
 		box(size, p + b * off, col, yaw, s, roll)
 	match theme:
 		0, 2:   # antorcha
+			part.call(Vector3(0.36, 0.55, 0.08), Vector3(0, 1.15, 0.03), Color(0.2, 0.2, 0.24))   # placa en el muro
+			part.call(Vector3(0.22, 0.12, 0.16), Vector3(0, 1.1, 0.09), Color(0.3, 0.3, 0.34))    # soporte
 			part.call(Vector3(0.14, 0.6, 0.14), Vector3(0, 1.2, 0.15), Color(0.35, 0.2, 0.1))
 			part.call(Vector3(0.26, 0.34, 0.26), Vector3(0, 1.65, 0.15), Color(1.0, 0.5, 0.1), 1)
 			part.call(Vector3(0.12, 0.22, 0.12), Vector3(0, 1.9, 0.15), Color(1.0, 0.85, 0.3), 1)
@@ -165,12 +167,13 @@ static func build(parent: Node3D, key: int, theme: int) -> void:
 			var c := Vector3(r.randf_range(-17.0, 17.0), 0, r.randf_range(-10.5, 10.5))
 			for k in 6:
 				d.box(Vector3(r.randf_range(0.8, 2.2), 0.004, r.randf_range(0.8, 2.2)), c + Vector3(r.randf_range(-1.4, 1.4), 0.003 + k * 0.0012, r.randf_range(-1.4, 1.4)), tint.darkened(r.randf() * 0.2))
-		for x in [-17.0, -11.5, 6.0, 11.5, 17.5]:
+		# justo sobre la cara interior de las paredes
+		for x in [-26.0, -18.0, -10.0, 10.0, 18.0, 26.0]:
 			if r.randf() < 0.75:
-				d._wall_piece(theme, Vector3(x, 0, -13.6), 0)
-		for z in [-8.5, 8.0]:
-			d._wall_piece(theme, Vector3(-20.6, 0, z), 1)
-			d._wall_piece(theme, Vector3(20.6, 0, z), 2)
+				d._wall_piece(theme, Vector3(x, 0, -(Arena.HALF_Z + 0.1)), 0)
+		for z in [-13.0, -6.0, 6.0, 13.0]:
+			d._wall_piece(theme, Vector3(-(Arena.HALF_X + 0.1), 0, z), 1)
+			d._wall_piece(theme, Vector3(Arena.HALF_X + 0.1, 0, z), 2)
 		if theme == 1 or theme == 0 or r.randf() < 0.25:
 			for c in [Vector3(-16.0, 0, -8.5), Vector3(16.0, 0, -8.5), Vector3(15.5, 0, 7.0), Vector3(-15.5, 0, 4.5)]:
 				if r.randf() < 0.65:

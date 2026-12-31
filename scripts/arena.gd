@@ -14,7 +14,7 @@ const HALF_Z: float = 20.0
 const DOOR_WIDTH: float = 4.4
 const WALL_HEIGHT: float = 4.4
 const WALL_THICK: float = 1.4
-const LOW_WALL_SOUTH: float = 1.2   # el muro sur queda bajo para no tapar la cámara
+const LOW_WALL_SOUTH: float = 3.8   # el muro sur queda bajo para no tapar la cámara
 
 var world_env: WorldEnvironment = null
 var env_res: Environment = null
@@ -125,6 +125,26 @@ func _commit_st(parent: Node3D, st: SurfaceTool, mat: Material, node_name: Strin
 	parent.add_child(mi)
 	return mi
 
+var _side_walls: Array = []
+
+# La pared que queda entre la cámara y el gato se vuelve translúcida
+func _fade_walls() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var cat := get_tree().get_first_node_in_group("player") as Node3D
+	if cam == null or cat == null or _side_walls.size() < 4:
+		return
+	var c := cam.global_position
+	var p := cat.global_position
+	var blocking := [
+		c.z < -HALF_Z and p.z < -HALF_Z + 6.0, c.z > HALF_Z and p.z > HALF_Z - 6.0,
+		c.x < -HALF_X and p.x < -HALF_X + 6.0, c.x > HALF_X and p.x > HALF_X - 6.0]
+	for k in 4:
+		var mat: StandardMaterial3D = _side_walls[k]
+		var faded: bool = mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+		if faded != blocking[k]:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if blocking[k] else BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color.a = 0.25 if blocking[k] else 1.0
+
 func _build_courtyard() -> void:
 	_courtyard_group = Node3D.new()
 	_courtyard_group.name = "GothicCourtyard"
@@ -163,33 +183,42 @@ func _build_courtyard() -> void:
 	_courtyard_group.add_child(rune)
 
 	# Muros góticos más altos y gruesos, dejando aberturas para puertas
-	var st_wall = SurfaceTool.new(); st_wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# una malla por lado: N, S, W, E (así se puede transparentar la que tape)
+	var sides: Array = []
+	for _k in 4:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		sides.append(st)
 	var gap_h = DOOR_WIDTH * 0.5
 	var n_seg = (HALF_X - gap_h)
 	var wall_z := HALF_Z + 0.8
 	var wall_x := HALF_X + 0.8
 	var wh := WALL_HEIGHT
 	var wt := WALL_THICK
-	_append_box_to_st(st_wall, Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
-	_append_box_to_st(st_wall, Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
+	_append_box_to_st(sides[0], Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
+	_append_box_to_st(sides[0], Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
 	# Remate almenado del muro norte y laterales
 	for sx in [-1.0, 1.0]:
 		for k in range(6):
 			var cx: float = sx * (gap_h + 2.0 + k * ((HALF_X - gap_h - 2.0) / 5.5))
-			_append_box_to_st(st_wall, Vector3(1.4, 0.55, wt + 0.25), Transform3D(Basis(), Vector3(cx, wh + 0.27, -wall_z)))
-	_append_box_to_st(st_wall, Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
-	_append_box_to_st(st_wall, Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
+			_append_box_to_st(sides[0], Vector3(1.4, 0.55, wt + 0.25), Transform3D(Basis(), Vector3(cx, wh + 0.27, -wall_z)))
+	_append_box_to_st(sides[1], Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
+	_append_box_to_st(sides[1], Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
 	var w_seg = (HALF_Z - gap_h)
-	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
+	_append_box_to_st(sides[2], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
+	_append_box_to_st(sides[2], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
+	_append_box_to_st(sides[3], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
+	_append_box_to_st(sides[3], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
 	for sz in [-1.0, 1.0]:
 		for k in range(8):
 			var cz: float = sz * (gap_h + 1.6 + k * ((HALF_Z - gap_h - 1.6) / 7.5))
-			_append_box_to_st(st_wall, Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(-wall_x, wh + 0.27, cz)))
-			_append_box_to_st(st_wall, Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(wall_x, wh + 0.27, cz)))
-	_commit_st(_courtyard_group, st_wall, wall_mat, "WallsBatched")
+			_append_box_to_st(sides[2], Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(-wall_x, wh + 0.27, cz)))
+			_append_box_to_st(sides[3], Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(wall_x, wh + 0.27, cz)))
+	_side_walls.clear()
+	for k in 4:
+		var mat: StandardMaterial3D = wall_mat.duplicate()
+		_commit_st(_courtyard_group, sides[k], mat, "Wall%d" % k)
+		_side_walls.append(mat)
 
 	# Rejas norte + 4 braseros
 	var st_iron = SurfaceTool.new(); st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -220,7 +249,7 @@ func _build_courtyard() -> void:
 		Vector3(wall_x, 0, -gap_h - 0.5), Vector3(wall_x, 0, gap_h + 0.5),
 	]
 	for p_pos in pillar_positions:
-		var ph = 1.3 if p_pos.z > 0.0 else (wh + 0.6)
+		var ph = LOW_WALL_SOUTH if p_pos.z > 0.0 else (wh + 0.6)
 		_append_box_to_st(st_stone, Vector3(1.5, ph, 1.5), Transform3D(Basis(), p_pos + Vector3(0, ph * 0.5, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.4, 1.85), Transform3D(Basis(), p_pos + Vector3(0, ph + 0.18, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.3, 1.85), Transform3D(Basis(), p_pos + Vector3(0, 0.15, 0)))
@@ -691,6 +720,7 @@ func _process(delta: float) -> void:
 	if _fade_clock >= 0.1:
 		_fade_clock = 0.0
 		_fade_pillars()
+	_fade_walls()
 	_time += delta
 	if not _in_limbo:
 		for i in range(_torch_flames.size()):

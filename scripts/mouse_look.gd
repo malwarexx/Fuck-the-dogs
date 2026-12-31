@@ -29,6 +29,8 @@ static func apply_cursor() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# cámara libre desde el inicio (C la suelta). Chocolate empieza con cursor para dibujar
+	locked = is_instance_valid(player) and player.character_id != "mago"
 	layer = 5
 	apply_cursor()
 	_cross = Control.new()
@@ -43,6 +45,9 @@ func _process(_delta: float) -> void:
 	# en pausa, cartas o fin de partida el cursor se suelta solo
 	var main := get_tree().current_scene
 	var menu: bool = get_tree().paused or (main != null and (main.get("is_game_over") == true or main.get("is_victory") == true))
+	var cards: CanvasLayer = main.get("_card_layer") if main != null else null
+	if cards != null and cards.visible:
+		menu = true   # hay cartas en pantalla: se necesita el cursor
 	var want := Input.MOUSE_MODE_CAPTURED if locked and not menu else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -53,7 +58,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and Controls.matches_event("cam_lock", event):
 		locked = not locked
 	elif event is InputEventMouseMotion and not get_tree().paused:
-		if locked:
+		if locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
 			player.tilt_camera(event.relative.y * SENSITIVITY)
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:   # sin bloquear: arrastra la rueda
