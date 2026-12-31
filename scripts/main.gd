@@ -96,6 +96,7 @@ var _exp_orbs: Array[Dictionary] = []
 var _pending_stat_picks: int = 0
 var _stat_panel: CanvasLayer = null
 var _run_ready: bool = false
+var _intro: CanvasLayer = null
 var _cull_timer: float = 0.0
 static var _exp_orb_mesh: Mesh = null
 static var _exp_orb_mat: StandardMaterial3D = null
@@ -219,7 +220,9 @@ func _ready() -> void:
 	_generate_dungeon()
 	UpgradePanel.reset_run_history()
 	_enter_room(Vector2i.ZERO, "")
-	_show_floor_chain_sign("PISO 1: SUPERFICIE", "EL PATIO EXTERIOR")
+	# la cinemática tapa la pantalla desde el primer frame
+	_intro = preload("res://scripts/intro_cinematic.gd").new()
+	add_child(_intro)
 	_boot_warmup_and_open()
 
 func _setup_dungeon_hud() -> void:
@@ -2429,20 +2432,11 @@ class DefeatSparkleStar extends Node2D:
 # IRIS OVERLAY — obturador circular usando shader
 # ==============================================================================
 class _IrisOverlay extends ColorRect:
-	var _mat: ShaderMaterial = null
+	# fundido a negro: radio 0 = negro, 0.8 = transparente
 	func _ready() -> void:
-		color = Color.WHITE
-		_mat = ShaderMaterial.new()
-		_mat.shader = load("res://shaders/iris_wipe.gdshader")
-		material = _mat
-		_mat.set_shader_parameter("radius", 0.0)
+		color = Color(0, 0, 0, 1)
 	func set_radius(r: float) -> void:
-		if _mat == null and is_inside_tree():
-			_mat = ShaderMaterial.new()
-			_mat.shader = load("res://shaders/iris_wipe.gdshader")
-			material = _mat
-		if _mat:
-			_mat.set_shader_parameter("radius", r)
+		color.a = 1.0 - clampf(r / 0.8, 0.0, 1.0)
 
 # ==============================================================================
 # INTERACCIÓN CON PEDESTALES (tecla E) + ANIMACIÓN DE CARTAS
@@ -2500,7 +2494,8 @@ func _show_card_animation() -> void:
 	if is_instance_valid(player): player.is_cinematic_frozen = true
 
 	# Preparar las cartas (3) con variedad real y sin repetir las recién vistas
-	var cards_data = UpgradePanel.pick_three(player)
+	var special: bool = str(rooms[current_coord]["type"]) in ["shrine", "secret"]
+	var cards_data = UpgradePanel.pick_cards(player, 4, special)
 
 	# Reusar el CanvasLayer pre-creado — solo limpiar cartas viejas y mostrar
 	var cl = _card_layer
@@ -2523,14 +2518,14 @@ func _show_card_animation() -> void:
 
 	var vp = get_viewport().get_visible_rect().size
 	var card_w = 240.0; var card_h = 320.0
-	var spacing = 36.0
-	var total_w = card_w * 3 + spacing * 2
+	var spacing = 12.0
+	var total_w = card_w * 4 + spacing * 3
 	var start_x = (vp.x - total_w) * 0.5
 	var card_y = (vp.y - card_h) * 0.5
 
 	# Título
 	var title = Label.new()
-	title.text = "— ELIGE TU RELIQUIA —"
+	title.text = "★ RELIQUIA LEGENDARIA ★" if special else "— ELIGE TU RELIQUIA —"
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.95, 0.84, 0.46))
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
@@ -2687,9 +2682,21 @@ func _boot_warmup_and_open() -> void:
 	if not is_inside_tree(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
+	_do_iris_open()
+	_play_intro()
+
+func _play_intro() -> void:
+	if is_instance_valid(_intro) and is_instance_valid(player) and player.visuals != null:
+		_intro.player = player
+		_intro.hud = get_node("UI")
+		_intro.start()
+		await _intro.finished
+	elif is_instance_valid(_intro):
+		_intro.queue_free()
+	# ya se puede jugar: cartel del piso, música y mejoras pendientes
+	_show_floor_chain_sign("PISO 1: SUPERFICIE", "EL PATIO EXTERIOR")
 	if SoundManager.play_dungeon_music():
 		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
-	_do_iris_open()
 	_run_ready = true
 
 func _do_iris_open() -> void:

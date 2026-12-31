@@ -6,10 +6,10 @@ const Bolt = preload("res://scripts/rune_bolt.gd")
 const ZONE = preload("res://scripts/rune_zone.gd")
 
 const STROKE_TO_3D := 0.0080     # escala del lienzo 3D flotante frente a Chocolate (círculo amplio)
-const CANVAS_LIMIT := 210.0      # radio del área de dibujo en modo cámara bloqueada
+const CANVAS_LIMIT := 320.0      # radio del área de dibujo en modo cámara bloqueada
 const LOCKED_SENS := 0.95        # sensibilidad del pincel rúnico moviendo la cámara
 const PLANE_HEIGHT := 1.75       # altura del lienzo sobre los pies de Chocolate
-const PLANE_DIST := 2.45         # distancia frente a Chocolate para que el círculo grande se vea entero
+const PLANE_DIST := 3.2          # distancia frente a Chocolate para que el círculo grande se vea entero
 
 var player: Node = null
 var queue: Array[String] = []
@@ -61,6 +61,13 @@ func _exit_tree() -> void:
 func is_drawing() -> bool:
 	return _drawing
 
+# Posición en pantalla de la punta del pincel (ahí va la mira)
+func brush_screen_pos() -> Vector2:
+	if not is_instance_valid(_rune_3d) or not is_instance_valid(player.camera):
+		return get_viewport().get_visible_rect().size * 0.5
+	var tip := Vector3(_brush_2d.x * STROKE_TO_3D, -_brush_2d.y * STROKE_TO_3D, 0.0) * _rune_3d.scale.x
+	return player.camera.unproject_position(_rune_3d.global_position + _rune_3d.global_transform.basis.orthonormalized() * tip)
+
 # Recibe movimiento relativo del mouse cuando la cámara está bloqueada (mouse_look.gd)
 func add_locked_delta(rel: Vector2) -> void:
 	if not _drawing:
@@ -102,6 +109,9 @@ func _build_3d_canvas() -> void:
 	# Marco rúnico flotante grande (anillo doble + 8 rombos cardinales/diagonales)
 	_frame_node = Node3D.new()
 	_rune_3d.add_child(_frame_node)
+	var grow := CANVAS_LIMIT / 210.0   # marco y fondo acompañan a la zona más grande
+	_frame_node.scale = Vector3.ONE * grow
+	backing.scale = Vector3(grow, 1.0, grow)
 	_frame_ring_mat = PS2Materials.make_unshaded(Color(0.76, 0.48, 1.0, 0.62), true)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()

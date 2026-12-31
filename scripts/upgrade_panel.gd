@@ -220,60 +220,26 @@ static func reset_run_history() -> void:
 # Elige 3 mejoras SIN repetir la oferta anterior y priorizando cartas no vistas en esta partida.
 # Además intenta incluir al menos 1 carta Rara/Épica/Legendaria para que se note toda la variedad.
 static func pick_three(p) -> Array:
-	var pool: Array = build_pool(p)
-	if pool.size() <= 3:
-		return pool
+	return pick_cards(p, 3, false)
 
-	var unseen: Array = []
-	for item in pool:
-		var id: String = item["id"]
-		if not (id in _seen_this_run) and not (id in _last_offer):
-			unseen.append(item)
-
-	if unseen.size() < 3:
-		# Si ya casi viste las +40 cartas del personaje, reinicia el ciclo sin repetir la última tanda
-		_seen_this_run.clear()
-		unseen.clear()
-		for item in pool:
-			if not (item["id"] in _last_offer):
-				unseen.append(item)
-		if unseen.size() < 3:
-			unseen = pool.duplicate()
-
+static func pick_cards(p, amount: int, legendary_only: bool) -> Array:
 	var rarity := preload("res://scripts/rarity.gd")
-	var rare_pool: Array = []
-	var common_pool: Array = []
-	for item in unseen:
-		var t: Dictionary = rarity.of(item["id"])
-		if t["stars"] >= 2:
-			rare_pool.append(item)
-		else:
-			common_pool.append(item)
-
-	var picked: Array = []
-	var picked_ids: Array[String] = []
-	# Garantizar al menos 1 carta especial (Rara/Épica/Legendaria) cuando haya disponibles
-	if not rare_pool.is_empty():
-		var special := rarity.pick(rare_pool, 1)
-		if not special.is_empty():
-			picked.append(special[0])
-			picked_ids.append(special[0]["id"])
-	# Completar hasta 3 mezclando todo el resto no visto
-	var rest: Array = []
-	for item in unseen:
-		if not (item["id"] in picked_ids):
-			rest.append(item)
-	rest.shuffle()
-	while picked.size() < 3 and not rest.is_empty():
-		var chosen: Dictionary = rest.pop_back()
-		picked.append(chosen)
-		picked_ids.append(chosen["id"])
-
-	picked.shuffle()
-	_last_offer = picked_ids.duplicate()
-	for id in picked_ids:
-		if not (id in _seen_this_run):
-			_seen_this_run.append(id)
+	var pool: Array = build_pool(p)
+	if legendary_only:
+		var best: Array = pool.filter(func(i): return rarity.of(i["id"])["stars"] == 4)
+		# si quedan menos legendarias que cartas, se completa con las épicas
+		if best.size() < amount:
+			var epics: Array = pool.filter(func(i): return rarity.of(i["id"])["stars"] == 3)
+			epics.shuffle()
+			best.append_array(epics.slice(0, amount - best.size()))
+		pool = best
+	var fresh: Array = pool.filter(func(i): return not (i["id"] in _last_offer))
+	if fresh.size() >= amount:
+		pool = fresh
+	var picked: Array = rarity.pick(pool, amount)
+	_last_offer.clear()
+	for item in picked:
+		_last_offer.append(item["id"])
 	return picked
 
 func _ready() -> void:

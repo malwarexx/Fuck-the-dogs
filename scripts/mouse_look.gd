@@ -62,9 +62,13 @@ func _process(_delta: float) -> void:
 	var want := Input.MOUSE_MODE_CAPTURED if locked and not menu else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
-	_cross.visible = locked and not menu and not _is_drawing_rune()
+	_cross.visible = locked and not menu and not (player.is_cinematic_frozen and main.get("_run_ready") != true)
 	if _cross.visible:
-		_cross.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
+		var book = player.get("_mage_book")
+		if _is_drawing_rune() and book != null:
+			_cross.position = book.brush_screen_pos()   # la mira es el pincel
+		else:
+			_cross.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 		_cross.queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -74,10 +78,10 @@ func _input(event: InputEvent) -> void:
 		if locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var drawing := _is_drawing_rune()
 			# Al dibujar con Chocolate, la cámara rota suave y el mouse permanece capturado (no queda libre)
-			var sens := SENSITIVITY * (0.72 if drawing else 1.0)
-			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * sens, -PI, PI)
-			player.tilt_camera(event.relative.y * sens)
-			if drawing:
+			if not drawing:   # dibujando, la cámara se queda quieta
+				player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
+				player.tilt_camera(event.relative.y * SENSITIVITY)
+			else:
 				var book = player.get("_mage_book")
 				if book != null and book.has_method("add_locked_delta"):
 					book.add_locked_delta(event.relative)
