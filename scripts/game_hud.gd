@@ -96,6 +96,20 @@ func _draw() -> void:
 	draw_line(k + Vector2(-8, -8), k + Vector2(8, 8), Color(0.75, 0.78, 0.85), 3.0)
 	draw_line(k + Vector2(8, -8), k + Vector2(-8, 8), Color(0.75, 0.78, 0.85), 3.0)
 	_text(Vector2(100, y + 14), _number(main.score_label.text), 16, Color.WHITE)
+	# objetos seleccionables con Q: ataque y bombas
+	if p.bombs > 0:
+		var right: float = size.x - 20.0 - (p.unlocked_weapons.size() * 54.0 + 12.0 if p.character_id == "cat" else 0.0)
+		var slot := Rect2(right - 48.0, size.y - 70.0, 48, 48)
+		_panel(slot)
+		var mid := slot.get_center()
+		draw_circle(mid + Vector2(-2, 3), 13.0, Color(0.12, 0.12, 0.18))
+		draw_circle(mid + Vector2(-7, -2), 3.0, Color(0.55, 0.55, 0.7))
+		draw_line(mid + Vector2(5, -7), mid + Vector2(12, -15), Color(0.8, 0.65, 0.4), 3.0)
+		draw_circle(mid + Vector2(13, -16), 4.0, Color(1.0, 0.6, 0.1))
+		_text(slot.position + Vector2(28, 45), str(p.bombs), 16, Color.WHITE)
+		_text(slot.position + Vector2(2, -8), "[%s]" % Controls.binding_name("weapon_next"), 12, Color(0.95, 0.85, 0.55))
+		if p.holding_bomb:
+			draw_rect(slot.grow(2), Color.WHITE, false, 3.0)
 	# armas del Gatillo Guerrero, en casillas
 	if p.character_id == "cat":
 		var x: float = size.x - 20.0 - p.unlocked_weapons.size() * 54.0

@@ -107,7 +107,7 @@ func cast() -> void:
 				_msg = "La zona se recarga (%.0fs)" % ceilf(zone_cooldown)
 				return
 			_zone(spell)
-		charges = spell["charges"]
+		charges = spell["charges"] + (1 if player.perks.has("mago_ink") and spell["charges"] > 0 else 0)
 	if charges > 0:
 		_bolts(spell)
 		charges -= 1
@@ -124,8 +124,11 @@ func _zone(spell: Dictionary) -> void:
 	zone.owner_cat = player
 	zone.radius = 5.0 if spell["big_zone"] else 3.8
 	zone.duration = 8.0 if spell["big_zone"] else 6.0
+	if player.perks.has("mago_circle"):
+		zone.radius += 1.2
+		zone.duration += 2.0
 	player.get_parent().add_child(zone)
-	zone_cooldown = 14.0
+	zone_cooldown = 10.0 if player.perks.has("mago_bookmark") else 14.0
 	for id in spell["zone"]:
 		Bolt.burst(player.get_parent(), player.global_position + Vector3(0, 0.4, 0), Runes.INFO[id]["color"], 12, 2.4)
 

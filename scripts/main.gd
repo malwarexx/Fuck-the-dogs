@@ -549,14 +549,116 @@ func _generate_dungeon() -> void:
 			"reward_taken": false,
 			"chest_weapon": chest_weapon if rtype == "treasure" else "",
 		}
+	_add_secret_rooms()
+
+# Habitaciones secretas: cuelgan de una sala normal, tras una pared agrietada
+func _add_secret_rooms() -> void:
+	var parents: Array = rooms.keys()
+	parents.shuffle()
+	var made := 0
+	for parent in parents:
+		if made >= 2: break
+		if not rooms[parent]["type"] in ["start", "combat"]: continue
+		for dir in ["N", "W", "E"]:
+			var c: Vector2i = parent + DIR_VEC[dir]
+			if rooms.has(c): continue
+			rooms[c] = {
+				"coord": c, "type": "secret", "diff": 0, "layout": 0, "name": "HABITACIÓN SECRETA",
+				"cleared": true, "visited": false, "has_relic": true, "reward_taken": false,
+				"chest_weapon": "", "hidden": true, "parent": parent,
+			}
+			made += 1
+			break
 
 func _get_room_connections(coord: Vector2i) -> Dictionary:
 	var conns: Dictionary = {}
 	for dir in DIR_VEC.keys():
 		var nc = coord + DIR_VEC[dir]
-		if rooms.has(nc):
-			conns[dir] = rooms[nc]["type"]
+		if not rooms.has(nc):
+			continue
+		var here: Dictionary = rooms[coord]
+		var there: Dictionary = rooms[nc]
+		if here["type"] == "secret" and nc != here["parent"]:
+			continue
+		if there["type"] == "secret":
+			if there["parent"] != coord:
+				continue
+			conns[dir] = "cracked" if there["hidden"] else "shrine"
+			continue
+		conns[dir] = there["type"]
 	return conns
+
+# Jarrones de la sala (los rotos no vuelven)
+func _spawn_jars(room: Dictionary) -> void:
+	if room["type"] == "boss": return
+	if not room.has("jars"):
+		var spots: Array = [Vector3(-15.5, 0, -8.5), Vector3(15.5, 0, -8.5), Vector3(-15.5, 0, 7.5), Vector3(15.5, 0, 7.5), Vector3(-7.5, 0, -10.0), Vector3(7.5, 0, -10.0)]
+		spots.shuffle()
+		var amount := 3 if room["type"] == "secret" else (2 if room["type"] == "start" else randi_range(1, 2))
+		room["jars"] = spots.slice(0, amount)
+	for pos in room["jars"]:
+		var root = Node3D.new()
+		root.position = pos
+		root.scale = Vector3.ONE * 1.35
+		add_to_group("box_manager")
+		_room_props.add_child(root)
+		_obstacle_nodes.append(root)
+		preload("res://scripts/bombs.gd").build_jar(root)
+		root.set_meta("obs_type", "box")
+		root.set_meta("hp", 1)
+		root.set_meta("jar", pos)
+
+func throw_bomb(from: Vector3, to: Vector3) -> void:
+	preload("res://scripts/bombs.gd").toss(_room_props, from, to, self)
+
+func bomb_explode(pos: Vector3) -> void:
+	const R := 3.4
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and e.has_method("take_damage") and Vector2(e.global_position.x - pos.x, e.global_position.z - pos.z).length() < R:
+			e.take_damage(10)
+	for node in _obstacle_nodes.duplicate():
+		if not is_instance_valid(node) or node.is_queued_for_deletion(): continue
+		if Vector2(node.global_position.x - pos.x, node.global_position.z - pos.z).length() > R: continue
+		var kind = node.get_meta("obs_type", "")
+		if kind == "box":
+			node.set_meta("hp", 1)
+			node.set_meta("last_hit_time", -1.0)
+			_hit_box_obstacle(node)
+		elif kind == "tnt":
+			_light_tnt(node)
+	for i in 14:
+		var bit = MeshInstance3D.new()
+		var bm = BoxMesh.new(); bm.size = Vector3.ONE * randf_range(0.2, 0.55)
+		bit.mesh = bm
+		bit.material_override = PS2Materials.make_unshaded(Color(1.0, 0.75, 0.2) if i % 3 == 0 else (Color(1.0, 0.35, 0.08) if i % 3 == 1 else Color(0.2, 0.18, 0.22)))
+		_room_props.add_child(bit)
+		bit.global_position = pos + Vector3(0, 0.5, 0)
+		var a := i * TAU / 14.0
+		var tw = bit.create_tween().set_parallel(true)
+		tw.tween_property(bit, "global_position", pos + Vector3(cos(a) * R * 0.85, randf_range(0.2, 2.0), sin(a) * R * 0.85), 0.35).set_ease(Tween.EASE_OUT)
+		tw.tween_property(bit, "scale", Vector3.ONE * 0.05, 0.35)
+		tw.chain().tween_callback(bit.queue_free)
+	SoundManager.play_gib_explosion()
+	_open_secret(pos)
+
+func _open_secret(pos: Vector3) -> void:
+	var walls := {"N": Vector3(0, 0, -Arena.HALF_Z), "W": Vector3(-Arena.HALF_X, 0, 0), "E": Vector3(Arena.HALF_X, 0, 0)}
+	for dir in walls:
+		var c: Vector2i = current_coord + DIR_VEC[dir]
+		if not rooms.has(c) or not rooms[c].get("hidden", false) or rooms[c]["parent"] != current_coord: continue
+		if Vector2(pos.x - walls[dir].x, pos.z - walls[dir].z).length() > 4.5: continue
+		rooms[c]["hidden"] = false
+		arena.set_doors(_get_room_connections(current_coord), not rooms[current_coord]["cleared"], _get_remaining_combat_rooms() > 0)
+		if _minimap:
+			_minimap.update_map(rooms, current_coord)
+		_show_banner("✦ ¡HABITACIÓN SECRETA! ✦", Color(0.6, 1.0, 0.7))
+		SoundManager.play_upgrade()
+
+func _spawn_box_drop(node: Node3D) -> void:
+	var room: Dictionary = rooms[current_coord]
+	room["jars"].erase(node.get_meta("jar"))
+	preload("res://scripts/bombs.gd").drop(_room_props, node.global_position, self)
+
 
 func _get_remaining_combat_rooms() -> int:
 	var rem = 0
@@ -615,8 +717,15 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
 	_spawn_room_obstacles(room)
+	_spawn_jars(room)
 
 	match room["type"]:
+		"secret":
+			arena.set_doors(conns, false, boss_locked)
+			enemies_left_label.text = "Secreto descubierto"
+			_show_banner("✦ %s ✦" % room["name"], Color(0.6, 1.0, 0.7))
+			if not room["reward_taken"]:
+				_spawn_relic_pedestal(Vector3.ZERO)
 		"start":
 			arena.set_doors(conns, false, boss_locked)
 			enemies_left_label.text = "Cuartos restantes para el Jefe: %d" % _get_remaining_combat_rooms() if boss_locked else "¡Santuario del Jefe DESBLOQUEADO!"
@@ -1132,7 +1241,9 @@ func _hit_box_obstacle(node: Node3D) -> void:
 	_spawn_splinters(node.global_position, 12 if hp <= 0 else 3)
 
 	if hp <= 0:
-		if randf() < OBS_BOX_HEAL_CHANCE:
+		if node.has_meta("jar"):
+			_spawn_box_drop(node)
+		elif randf() < OBS_BOX_HEAL_CHANCE:
 			_spawn_food(node.global_position)
 		SoundManager.play_hit()
 		node.queue_free()
@@ -1341,6 +1452,8 @@ func _on_room_cleared() -> void:
 	var room = rooms.get(current_coord)
 	if not room or room["cleared"]: return
 	room["cleared"] = true
+	if is_instance_valid(player) and player.perks.has("room_heal"):
+		player.heal(1)
 	room["has_relic"] = true
 	room["reward_taken"] = false
 	for b in bullets_container.get_children():
@@ -1810,6 +1923,9 @@ class DungeonMinimap extends Control:
 						discovered[coord + dv] = true
 
 		# Pasillos de conexión entre cuartos descubiertos
+		for k in discovered.keys():
+			if not _rooms.has(k) or _rooms[k].get("hidden", false):
+				discovered.erase(k)
 		for coord in discovered.keys():
 			var p1 = origin + Vector2((coord.x - min_x) * (cell_w + gap) + cell_w * 0.5, (coord.y - min_y) * (cell_h + gap) + cell_h * 0.5)
 			for dv in [Vector2i(1, 0), Vector2i(0, 1)]:
@@ -1830,6 +1946,7 @@ class DungeonMinimap extends Control:
 				"treasure": col = Color(0.76, 0.34, 0.94, 0.95)
 				"shrine": col = Color(0.92, 0.72, 0.24, 0.95)
 				"boss": col = Color(0.86, 0.14, 0.22, 0.95)
+				"secret": col = Color(0.35, 0.9, 0.55, 0.95)
 				"combat":
 					col = Color(0.36, 0.34, 0.40, 0.9) if r["cleared"] else Color(0.62, 0.16, 0.22, 0.92)
 			if not r["visited"]:
@@ -1987,146 +2104,17 @@ func _show_card_animation() -> void:
 		await get_tree().process_frame
 
 func _spawn_card_3d(parent: CanvasLayer, data: Dictionary, pos: Vector2, w: float, h: float, delay: float) -> void:
-	var card_col: Color = data["color"]
-
 	# PIVOT: solo para animación de escala/posición
 	var pivot = Control.new()
 	pivot.position = pos + Vector2(w * 0.5, h * 0.5)
 	pivot.size = Vector2.ZERO
 	parent.add_child(pivot)
 
-	# CARD: Control como raíz (propaga draw a todos los hijos)
-	var card = Control.new()
+	var number := int(round(delay / 0.14)) + 1
+	var card: Control = preload("res://scripts/card_art.gd").make(data, number, _on_card_chosen.bind(data["id"], parent))
 	card.position = Vector2(-w * 0.5, -h * 0.5)
-	card.size = Vector2(w, h)
-	card.clip_contents = true
 	card.modulate.a = 0.0
 	pivot.add_child(card)
-
-	# Fondo como ColorRect hijo
-	var bg = ColorRect.new()
-	bg.color = Color(0.055, 0.038, 0.072, 0.98)
-	bg.position = Vector2.ZERO
-	bg.size = Vector2(w, h)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(bg)
-
-	# Borde de 2 px con 4 ColorRect planos.
-	# (PanelContainer/StyleBoxFlat usa un shader SDF que en ANGLE cuesta ~10 ms por
-	# frame con 3 cartas; los ColorRect planos no pasan por ese shader.)
-	var b_top = ColorRect.new()
-	b_top.color = card_col; b_top.position = Vector2(0, 0); b_top.size = Vector2(w, 2)
-	b_top.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(b_top)
-	var b_bot = ColorRect.new()
-	b_bot.color = card_col; b_bot.position = Vector2(0, h - 2); b_bot.size = Vector2(w, 2)
-	b_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(b_bot)
-	var b_left = ColorRect.new()
-	b_left.color = card_col; b_left.position = Vector2(0, 0); b_left.size = Vector2(2, h)
-	b_left.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(b_left)
-	var b_right = ColorRect.new()
-	b_right.color = card_col; b_right.position = Vector2(w - 2, 0); b_right.size = Vector2(2, h)
-	b_right.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(b_right)
-
-	# Categoría
-	var cat_lbl = Label.new()
-	cat_lbl.text = "— %s —" % data["category"]
-	cat_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cat_lbl.add_theme_font_size_override("font_size", 10)
-	cat_lbl.modulate = card_col
-	cat_lbl.position = Vector2(0, 8)
-	cat_lbl.size = Vector2(w, 18)
-	card.add_child(cat_lbl)
-
-	# Ícono: EXPAND_IGNORE_SIZE antes de la textura (si la textura de 256x256 se
-	# asigna primero, el TextureRect crece a 256x256 y el recorte de 40x40 solo
-	# muestra la esquina transparente -> el ícono "no aparecía").
-	if data.has("tex_id"):
-		var tex = UpgradePanel.get_icon_tex(data["tex_id"])
-		if tex:
-			var icon_sz = 40.0
-			var icon_tr = TextureRect.new()
-			icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon_tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon_tr.position = Vector2((w - icon_sz) * 0.5, 28)
-			icon_tr.size = Vector2(icon_sz, icon_sz)
-			icon_tr.modulate = data.get("tint", Color.WHITE)
-			icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_tr.texture = tex
-			card.add_child(icon_tr)
-
-	# Título
-	var title_lbl = Label.new()
-	title_lbl.text = data["title"]
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 15)
-	title_lbl.add_theme_color_override("font_color", Color(0.95, 0.89, 0.74))
-	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_lbl.position = Vector2(10, 76)
-	title_lbl.size = Vector2(w - 20, 46)
-	card.add_child(title_lbl)
-
-	# Separador
-	var sep = ColorRect.new()
-	sep.color = Color(0.72, 0.56, 0.24, 0.35)
-	sep.position = Vector2(14, 126)
-	sep.size = Vector2(w - 28, 1)
-	card.add_child(sep)
-
-	# Descripción
-	var desc_lbl = Label.new()
-	desc_lbl.text = data["desc"]
-	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lbl.add_theme_font_size_override("font_size", 11)
-	desc_lbl.add_theme_color_override("font_color", Color(0.84, 0.79, 0.70))
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.position = Vector2(10, 132)
-	desc_lbl.size = Vector2(w - 20, h - 200)
-	card.add_child(desc_lbl)
-
-	# Botón: Button plano sin StyleBoxFlat + fondo/borde con ColorRect manuales
-	var bw = 160.0; var bh = 36.0
-	var bx = (w - bw) * 0.5; var by = h - 54.0
-	var btn_border_col = Color(0.80, 0.62, 0.26, 0.9)
-	var btn_border_hover = Color(0.98, 0.86, 0.50)
-	var fill_normal = Color(0.10, 0.06, 0.08, 0.98)
-	var fill_hover = Color(card_col.r * 0.45, card_col.g * 0.45, card_col.b * 0.45, 0.98)
-	var fill_down = Color(card_col.r * 0.30, card_col.g * 0.30, card_col.b * 0.30, 0.98)
-	var btn_bg = ColorRect.new()
-	btn_bg.color = btn_border_col
-	btn_bg.position = Vector2(bx - 2, by - 2); btn_bg.size = Vector2(bw + 4, bh + 4)
-	btn_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(btn_bg)
-	var btn_fill = ColorRect.new()
-	btn_fill.color = fill_normal
-	btn_fill.position = Vector2(bx, by); btn_fill.size = Vector2(bw, bh)
-	btn_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(btn_fill)
-	var btn = Button.new()
-	btn.text = "CONSAGRAR"
-	btn.flat = true
-	btn.focus_mode = Control.FOCUS_NONE
-	var sb_empty = StyleBoxEmpty.new()
-	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		btn.add_theme_stylebox_override(st, sb_empty)
-	btn.add_theme_font_size_override("font_size", 13)
-	btn.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.86))
-	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.86))
-	btn.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.96, 0.86))
-	btn.position = Vector2(bx, by)
-	btn.size = Vector2(bw, bh)
-	btn.mouse_entered.connect(func():
-		btn_fill.color = fill_hover
-		btn_bg.color = btn_border_hover)
-	btn.mouse_exited.connect(func():
-		btn_fill.color = fill_normal
-		btn_bg.color = btn_border_col)
-	btn.button_down.connect(func(): btn_fill.color = fill_down)
-	btn.button_up.connect(func():
-		btn_fill.color = fill_hover if btn.is_hovered() else fill_normal)
-	btn.pressed.connect(func(): _on_card_chosen(data["id"], parent))
-	card.add_child(btn)
 
 	# Animación bounce-in
 	pivot.scale = Vector2(0.0, 0.0)

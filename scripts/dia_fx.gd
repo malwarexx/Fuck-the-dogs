@@ -119,7 +119,7 @@ func _physics_process(delta: float) -> void:
 			target.y = prev.y
 			var near := Geometry3D.get_closest_point_to_segment(target, prev, global_position)
 			if near.distance_to(target) < (1.8 if e is BossAngel else 1.0):
-				e.take_damage(ARROW_DMG)
+				e.take_damage(16 if is_instance_valid(shooter) and shooter.perks.has("big_arrow") else ARROW_DMG)
 				SoundManager.play_hit()
 				crit(get_parent(), near)
 				if is_instance_valid(shooter):

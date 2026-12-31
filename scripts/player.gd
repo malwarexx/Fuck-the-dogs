@@ -453,6 +453,42 @@ var _ghost_timer: float = 0.0
 
 # EstadÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­sticas modificables por las 12 reliquias
 var bullet_damage: int = 2
+var perks: Dictionary = {}       # mejoras propias de cada personaje
+var bombs: int = 0
+var holding_bomb: bool = false
+
+func add_bomb() -> void:
+	bombs = mini(9, bombs + 1)
+	SoundManager.play_upgrade()
+
+func _throw_bomb() -> void:
+	var off := _aim_world - global_position
+	off.y = 0.0
+	off = off.limit_length(9.0)
+	bombs -= 1
+	holding_bomb = bombs > 0
+	get_tree().current_scene.throw_bomb(global_position + Vector3(0, 0.8, 0), global_position + off)
+	can_shoot = false
+	shoot_timer.start()
+var perk_hits: int = 0
+var _perk_charge: int = 0
+
+func heal(v: int) -> void:
+	hp_exact = minf(float(max_hp), hp_exact + v)
+	current_hp = int(floor(hp_exact))
+	hp_changed.emit(current_hp, max_hp)
+	hp_precise_changed.emit(hp_exact, max_hp)
+
+# A veces el especial gana una carga extra
+func _perk_battery() -> void:
+	var total := pelu_charge + negro_hakai_charge
+	if total > _perk_charge and randf() < 0.4:
+		if perks.has("pelu_nap"): pelu_charge = mini(PELU_CHARGE_MAX, pelu_charge + 1)
+		if perks.has("negro_battery"): negro_hakai_charge = mini(NEGRO_HAKAI_CHARGE_MAX, negro_hakai_charge + 1)
+	_perk_charge = pelu_charge + negro_hakai_charge
+
+func dia_ult_need() -> int:
+	return 35 if perks.has("diamond_hunger") else DIA_ULT_HITS
 var bullet_speed: float = 18.0
 var multishot_count: int = 1
 var invuln_duration: float = 0.15
@@ -542,10 +578,10 @@ var _dia_apple_node: Sprite3D = null
 
 func dia_add_hit() -> void:
 	if dia_apples == 0:
-		dia_hits = mini(DIA_ULT_HITS, dia_hits + 1)
+		dia_hits = mini(dia_ult_need(), dia_hits + 1)
 
 func dia_ult_reserved() -> bool:
-	return dia_apples > 0 or dia_hits >= DIA_ULT_HITS
+	return dia_apples > 0 or dia_hits >= dia_ult_need()
 
 func _dia_bar() -> CanvasLayer:
 	if _dia_hotbar == null:
@@ -559,7 +595,7 @@ func _dia_ult_press() -> void:
 		return
 	if dia_apples == 0:
 		dia_hits = 0
-		dia_apples = 3
+		dia_apples = 4 if perks.has("diamond_gapple") else 3
 		var bar := _dia_bar()
 		bar.apples = dia_apples
 		bar.show_slot(2)
@@ -582,7 +618,7 @@ func _dia_process_eat(delta: float) -> void:
 	if _dia_eat_t < 0.0:
 		return
 	var before := _dia_eat_t
-	_dia_eat_t += delta
+	_dia_eat_t += delta * (1.8 if perks.has("diamond_chew") else 1.0)
 	_dia_apple_node.position = Vector3(0.0, 1.12 + absf(sin(_dia_eat_t * 22.0)) * 0.07, 0.5)
 	_dia_apple_node.scale = Vector3.ONE * (1.0 - 0.45 * _dia_eat_t / DIA_EAT_DUR)
 	if int(before * 5.0) != int(_dia_eat_t * 5.0):   # migas y mordiscos
@@ -794,6 +830,7 @@ func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
 		weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func equip_weapon(weapon_id: String) -> void:
+	holding_bomb = false
 	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
 		return
 	current_weapon = weapon_id
@@ -811,6 +848,17 @@ func equip_weapon(weapon_id: String) -> void:
 	weapon_changed.emit(current_weapon, unlocked_weapons)
 
 func cycle_weapon() -> void:
+	var has_weapons := character_id == "cat" and unlocked_weapons.size() > 1
+	if holding_bomb:   # de la bomba se vuelve al arma
+		holding_bomb = false
+		if has_weapons:
+			equip_weapon(unlocked_weapons[0])
+		SoundManager.play_upgrade()
+		return
+	if bombs > 0 and (not has_weapons or unlocked_weapons.find(current_weapon) == unlocked_weapons.size() - 1):
+		holding_bomb = true
+		SoundManager.play_upgrade()
+		return
 	if character_id in ["pelu","negro","diamond","mago","catknight"] or unlocked_weapons.size() <= 1:
 		return
 	var idx = unlocked_weapons.find(current_weapon)
@@ -1030,8 +1078,11 @@ func _process(delta: float) -> void:
 	if character_id == "negro" and _negro_hakai_active:
 		_process_negro_hakai(delta)
 
+	_perk_battery()
 	if Controls.is_shoot() and can_shoot:
-		if character_id == "pelu":
+		if holding_bomb and bombs > 0:
+			_throw_bomb()
+		elif character_id == "pelu":
 			_shoot_pelu()
 		elif character_id == "negro":
 			_shoot_negro()
@@ -2648,7 +2699,7 @@ func _dia_spawn_shield_legacy() -> void:
 
 func _dia_swing_sword() -> void:
 	if _dia_swinging or _dia_bow_t >= 0.0 or _dia_eat_t >= 0.0: return
-	if _dia_combo >= 3:
+	if _dia_combo >= (2 if perks.has("quick_draw") else 3):
 		_dia_combo = 0
 		_dia_start_bow()
 		return
@@ -3173,6 +3224,9 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		var atk_dist: float = attacker.global_position.distance_to(global_position) if attacker is Node3D else 0.0
 		if atk_dist <= DIA_THORNS_RANGE:
 			attacker.take_damage(DIA_THORNS_DMG)
+	if perks.has("second_wind") and not perks.has("second_wind_used") and hp_exact + dia_gold - float(amount) < 1.0:
+		perks["second_wind_used"] = true
+		hp_exact = 4.0 + float(amount)
 	if dia_gold > 0.0:
 		var absorbed := minf(dia_gold, float(amount))
 		dia_gold -= absorbed
@@ -3197,6 +3251,14 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 			_dia_hurt_kb = kd.normalized() * DIA_HURT_KB_SPEED
 
 func apply_upgrade(upgrade_id: String) -> void:
+	for item in UpgradePanel.ALL_UPGRADES:
+		if item["id"] == upgrade_id and item.has("for"):
+			perks[upgrade_id] = true
+	match upgrade_id:
+		"pelu_heavy", "knight_edge": bullet_damage += 1
+		"pelu_rapid":
+			shoot_cooldown *= 0.82
+			shoot_timer.wait_time = shoot_cooldown
 	match upgrade_id:
 		"faster_attack":
 			fire_rate_mult = maxf(0.45, fire_rate_mult * 0.84)

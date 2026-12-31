@@ -224,6 +224,7 @@ func apply_wave_scaling(hp_bonus: int, speed_multiplier: float) -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
+	amount = preload("res://scripts/perks.gd").damage(self, amount)
 	hp = max(0, hp - amount)
 	flash_time = 0.11
 	if dog_rig.has("torso"):
@@ -233,6 +234,7 @@ func take_damage(amount: int) -> void:
 
 	if hp <= 0:
 		is_dead = true
+		preload("res://scripts/perks.gd").killed(self)
 		set_deferred("collision_layer", 0)
 		set_deferred("collision_mask", 0)
 		SoundManager.play_enemy_death()

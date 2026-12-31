@@ -8,6 +8,34 @@ class_name UpgradePanel
 signal upgrade_selected(upgrade_id: String)
 
 const ALL_UPGRADES = [
+	{"id": "room_heal", "for": ["cat", "pelu", "negro", "diamond", "mago", "catknight"], "symbol": "pez", "category": "DESCANSO", "color": Color("#6fd67a"), "title": "ATÚN DE VICTORIA", "desc": "+1 Salud al limpiar cada sala.\nUna lata abollada que sabe a gloria."},
+	{"id": "second_wind", "for": ["cat", "pelu", "negro", "diamond", "mago", "catknight"], "symbol": "calavera", "category": "SIETE VIDAS", "color": Color("#ffd166"), "title": "OTRA VIDA", "desc": "Una vez: en vez de morir quedas con 4 de salud.\nTe quedan seis, no las malgastes."},
+	{"id": "pelu_heavy", "for": ["pelu"], "symbol": "bomba", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "PELOTA DENSA", "desc": "+1 Daño en tus bolas de pelo.\nCompactada con meses de odio."},
+	{"id": "pelu_rapid", "for": ["pelu"], "symbol": "rayo", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "TOS NERVIOSA", "desc": "+18% Cadencia de bolas de pelo.\nCof, cof, cof."},
+	{"id": "pelu_bomb", "for": ["pelu"], "symbol": "estrella", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "PELO EXPLOSIVO", "desc": "Los perros explotan al morir.\nNo preguntes qué comió."},
+	{"id": "pelu_sticky", "for": ["pelu"], "symbol": "nieve", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "BABA PEGAJOSA", "desc": "20% de ralentizar al golpear.\nAsqueroso y muy útil."},
+	{"id": "pelu_nap", "for": ["pelu"], "symbol": "reloj", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "SUEÑO LIGERO", "desc": "La siesta carga bastante más rápido.\nSiempre lista para dormir."},
+	{"id": "pelu_fish", "for": ["pelu"], "symbol": "colmillo", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "MORDISQUEO", "desc": "Cada 12 golpes recuperas 1 de salud.\nPicotear entre comidas."},
+	{"id": "negro_fury", "for": ["negro"], "symbol": "garra", "category": "MOD. NEGRO", "color": Color("#3fdc6a"), "title": "FURIA CERCANA", "desc": "+1 Daño a perros pegados a ti.\nDe cerca no perdona."},
+	{"id": "negro_reaper", "for": ["negro"], "symbol": "calavera", "category": "MOD. NEGRO", "color": Color("#3fdc6a"), "title": "REMATE SOMBRÍO", "desc": "Los perros con menos de 25% de vida caen.\nLa sombra cobra sus deudas."},
+	{"id": "negro_battery", "for": ["negro"], "symbol": "rayo", "category": "MOD. NEGRO", "color": Color("#3fdc6a"), "title": "ENERGÍA PROHIBIDA", "desc": "El Hakai carga bastante más rápido.\nSe le erizan los bigotes."},
+	{"id": "quick_draw", "for": ["diamond"], "symbol": "flecha", "category": "MOD. DIAMANTE", "color": Color("#5fe6f0"), "title": "CARGA RÁPIDA", "desc": "El arco sale cada 2 espadazos.\nEncantamiento de manos veloces."},
+	{"id": "big_arrow", "for": ["diamond"], "symbol": "flecha", "category": "MOD. DIAMANTE", "color": Color("#5fe6f0"), "title": "PODER V", "desc": "Tus flechas hacen 16 de daño.\nAntes hacían 10."},
+	{"id": "diamond_gapple", "for": ["diamond"], "symbol": "manzana", "category": "MOD. DIAMANTE", "color": Color("#ffcf3f"), "title": "COSECHA DORADA", "desc": "La ultimate da 4 manzanas.\nEl árbol estaba generoso."},
+	{"id": "diamond_hunger", "for": ["diamond"], "symbol": "manzana", "category": "MOD. DIAMANTE", "color": Color("#ffcf3f"), "title": "HAMBRE VORAZ", "desc": "La ultimate carga con 35 golpes.\nSiempre hay hambre."},
+	{"id": "diamond_chew", "for": ["diamond"], "symbol": "colmillo", "category": "MOD. DIAMANTE", "color": Color("#ffcf3f"), "title": "MORDISCO VELOZ", "desc": "Comes las manzanas casi el doble de rápido.\nSin masticar."},
+	{"id": "mago_ink", "for": ["mago"], "symbol": "libro", "category": "MOD. CHOCOLATE", "color": Color("#b98cff"), "title": "TINTA INFINITA", "desc": "+1 disparo por cada runa de ataque.\nLa pluma no se seca."},
+	{"id": "mago_circle", "for": ["mago"], "symbol": "orbes", "category": "MOD. CHOCOLATE", "color": Color("#b98cff"), "title": "CÍRCULO MAYOR", "desc": "Tus círculos son más grandes y duran más.\nTrazado con mucha paciencia."},
+	{"id": "mago_bookmark", "for": ["mago"], "symbol": "reloj", "category": "MOD. CHOCOLATE", "color": Color("#b98cff"), "title": "MARCAPÁGINAS", "desc": "Los círculos recargan en 10 s.\nYa no pierde la página."},
+	{"id": "mago_frost", "for": ["mago"], "symbol": "nieve", "category": "MOD. CHOCOLATE", "color": Color("#9ee8ff"), "title": "ESCARCHA ARCANA", "desc": "20% de ralentizar al golpear.\nEl tomo exhala frío."},
+	{"id": "mago_burst", "for": ["mago"], "symbol": "bomba", "category": "MOD. CHOCOLATE", "color": Color("#b98cff"), "title": "ECO VOLÁTIL", "desc": "Los perros explotan al morir.\nLa magia sobrante estalla."},
+	{"id": "mago_sniper", "for": ["mago"], "symbol": "estrella", "category": "MOD. CHOCOLATE", "color": Color("#b98cff"), "title": "OJO ASTRAL", "desc": "+1 Daño a perros lejanos.\nVe más allá del sombrero."},
+	{"id": "knight_reflex", "for": ["catknight"], "symbol": "reloj", "category": "MOD. CATKNIGHT", "color": Color("#6ea8ff"), "title": "ESTOQUE PACIENTE", "desc": "La ráfaga recarga en 7 s.\nRespira, apunta, pincha."},
+	{"id": "knight_stabs", "for": ["catknight"], "symbol": "espada", "category": "MOD. CATKNIGHT", "color": Color("#6ea8ff"), "title": "MIL ESTOCADAS", "desc": "La ráfaga suma 8 estocadas.\nDejó de contarlas."},
+	{"id": "knight_lance", "for": ["catknight"], "symbol": "flecha", "category": "MOD. CATKNIGHT", "color": Color("#6ea8ff"), "title": "FLORETE LARGO", "desc": "Tus estocadas y barridos llegan más lejos.\nEl tamaño sí importa."},
+	{"id": "knight_edge", "for": ["catknight"], "symbol": "espada", "category": "MOD. CATKNIGHT", "color": Color("#6ea8ff"), "title": "ACERO BENDITO", "desc": "+1 Daño de tu stand.\nAfilado en la capilla."},
+	{"id": "knight_blood", "for": ["catknight"], "symbol": "colmillo", "category": "MOD. CATKNIGHT", "color": Color("#ff6a7a"), "title": "ORDEN CARMESÍ", "desc": "Cada 12 golpes recuperas 1 de salud.\nUn juramento antiguo."},
+	{"id": "knight_execute", "for": ["catknight"], "symbol": "calavera", "category": "MOD. CATKNIGHT", "color": Color("#6ea8ff"), "title": "TOUCHÉ FINAL", "desc": "Los perros con menos de 25% de vida caen.\nSin piedad en el duelo."},
 	{"id": "faster_attack", "tex_id": "icon_faster_attack", "tint": Color.WHITE, "category": "CADENCIA MALDITA", "color": Color("#88c4d8"), "title": "RITUAL RÁPIDO", "desc": "+16% Cadencia de Fuego.\nTus ataques azotan la oscuridad más rápido."},
 	{"id": "more_damage", "tex_id": "icon_more_damage", "tint": Color.WHITE, "category": "SANGRE Y ACERO", "color": Color("#c8263b"), "title": "FURIA CARMESÍ", "desc": "+1 Daño por proyectil.\nDesgarra la carne de la jauría con más fuerza."},
 	{"id": "multishot", "tex_id": "icon_multishot", "tint": Color.WHITE, "category": "PACTO TRIPLE", "color": Color("#a864b8"), "title": "TRÍADA PROFANA", "desc": "+1 Proyectil en abanico.\nLibera ráfagas malditas más amplias."},
@@ -71,7 +99,13 @@ static func build_pool(p) -> Array:
 	var is_negro: bool = char_id == "negro"
 	var is_diamond: bool = char_id == "diamond"
 	var projectile_only: Array = ["faster_attack", "more_damage", "multishot", "homing_shots", "piercing_shots", "bullet_size", "crit_pact", "dash_nova"]
+	var everyone: Array = ["move_speed", "heal_and_hp", "pogo_shield"]
 	pool = pool.filter(func(item):
+		if item.has("for"):
+			return char_id in item["for"] and not p.perks.has(item["id"])
+		# las reliquias de disparo y de armas son solo del Gatillo Guerrero
+		if not item.has("negro") and not item.has("diamond") and not item["id"] in everyone and char_id != "cat":
+			return false
 		if item.has("diamond"):
 			# Mods de Diamond: solo con Diamond y respetando sus topes
 			if not is_diamond: return false
@@ -117,118 +151,12 @@ func show_upgrades() -> void:
 	pool.shuffle()
 	var selected_pool = pool.slice(0, 3)
 
-	for data in selected_pool:
-		cards_container.add_child(_create_card(data))
+	for i in selected_pool.size():
+		var id: String = selected_pool[i]["id"]
+		cards_container.add_child(preload("res://scripts/card_art.gd").make(selected_pool[i], i + 1, _on_card_selected.bind(id)))
 
 	visible = true
 	get_tree().paused = true
-
-func _create_card(data: Dictionary) -> PanelContainer:
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(252, 336)
-	var card_col: Color = data["color"]
-
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.065, 0.048, 0.072, 0.98)
-	style.set_border_width_all(3)
-	style.border_color = card_col.darkened(0.15)
-	style.set_corner_radius_all(2)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
-	style.shadow_size = 10
-	panel.add_theme_stylebox_override("panel", style)
-
-	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	panel.add_child(margin)
-
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 9)
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(vbox)
-
-	var cat_label = Label.new()
-	cat_label.text = "— %s —" % data["category"]
-	cat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cat_label.add_theme_font_size_override("font_size", 10)
-	cat_label.modulate = card_col
-	vbox.add_child(cat_label)
-
-	var icon_box = PanelContainer.new()
-	icon_box.custom_minimum_size = Vector2(66, 66)
-	icon_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var icon_style = StyleBoxFlat.new()
-	icon_style.bg_color = Color(0.035, 0.025, 0.04, 0.95)
-	icon_style.set_border_width_all(2)
-	icon_style.border_color = Color(0.72, 0.56, 0.24, 0.85)
-	icon_style.set_corner_radius_all(2)
-	icon_box.add_theme_stylebox_override("panel", icon_style)
-
-	var tex_rect = TextureRect.new()
-	tex_rect.custom_minimum_size = Vector2(54, 54)
-	tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tex_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex_rect.modulate = data.get("tint", Color.WHITE)
-	tex_rect.texture = get_icon_tex(data["tex_id"])
-	icon_box.add_child(tex_rect)
-	vbox.add_child(icon_box)
-
-	var title_label = Label.new()
-	title_label.text = data["title"]
-	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_label.add_theme_font_size_override("font_size", 17)
-	title_label.add_theme_color_override("font_color", Color(0.95, 0.89, 0.74))
-	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-	title_label.add_theme_constant_override("shadow_offset_y", 2)
-	vbox.add_child(title_label)
-
-	var sep = ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 2)
-	sep.color = Color(0.72, 0.56, 0.24, 0.45)
-	vbox.add_child(sep)
-
-	var desc_label = Label.new()
-	desc_label.text = data["desc"]
-	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_label.add_theme_font_size_override("font_size", 12)
-	desc_label.add_theme_color_override("font_color", Color(0.84, 0.79, 0.70))
-	vbox.add_child(desc_label)
-
-	var spacer = Control.new(); spacer.custom_minimum_size = Vector2(0, 6); vbox.add_child(spacer)
-
-	var btn = Button.new()
-	btn.text = "CONSAGRAR"
-	btn.custom_minimum_size = Vector2(172, 38)
-	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 13)
-
-	var btn_normal = StyleBoxFlat.new()
-	btn_normal.bg_color = Color(0.11, 0.06, 0.08, 0.98)
-	btn_normal.set_border_width_all(2)
-	btn_normal.border_color = Color(0.80, 0.62, 0.26, 0.9)
-	btn_normal.set_corner_radius_all(2)
-	btn.add_theme_stylebox_override("normal", btn_normal)
-
-	var btn_hover = StyleBoxFlat.new()
-	btn_hover.bg_color = Color(0.62, 0.10, 0.18, 0.98)
-	btn_hover.set_border_width_all(2)
-	btn_hover.border_color = Color(0.98, 0.86, 0.50)
-	btn_hover.set_corner_radius_all(2)
-	btn.add_theme_stylebox_override("hover", btn_hover)
-	btn.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.86))
-
-	var btn_id = data["id"]
-	btn.pressed.connect(func(): _on_card_selected(btn_id))
-	vbox.add_child(btn)
-	return panel
 
 func _on_card_selected(id: String) -> void:
 	visible = false

@@ -99,7 +99,7 @@ func _read_charge() -> void:
 			if is_instance_valid(player._knight):
 				_ratio = 1.0 - player._knight.cooldown / player._knight.FLURRY_COOLDOWN
 		"diamond":
-			_ratio = float(player.dia_hits) / player.DIA_ULT_HITS
+			_ratio = float(player.dia_hits) / player.dia_ult_need()
 			_active = player.dia_apples > 0
 
 func _process(delta: float) -> void:
@@ -179,7 +179,7 @@ func _draw() -> void:
 	elif full:
 		info = "¡LISTO! [%s]" % Controls.binding_name("special") if id == "diamond" else "¡LISTO!"
 	elif id == "diamond":
-		info = "%d / %d golpes" % [player.dia_hits, player.DIA_ULT_HITS]
+		info = "%d / %d golpes" % [player.dia_hits, player.dia_ult_need()]
 	draw_string_outline(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.BLACK)
 	draw_string(font, Vector2(112, 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, b)
 	draw_string_outline(font, Vector2(112, 98), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)

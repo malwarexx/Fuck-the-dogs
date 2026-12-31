@@ -32,6 +32,9 @@ var _time: float = 0.0
 var _doors: Dictionary = {}
 # Obstáculos de piedra por cuarto
 var _obstacles_group: Node3D = null
+var _hero_light: OmniLight3D = null
+var _ghost: Dictionary = {}
+var _fade_clock: float = 0.0
 var pillar_spots: Array = []
 static var _gate_mesh: ArrayMesh = null
 
@@ -49,12 +52,12 @@ func _setup_environment() -> void:
 	env_res.background_mode = Environment.BG_COLOR
 	env_res.background_color = Color(0.055, 0.052, 0.10)
 	env_res.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env_res.ambient_light_color = Color(0.46, 0.44, 0.58)
-	env_res.ambient_light_energy = 1.42
+	env_res.ambient_light_color = Color(0.44, 0.43, 0.64)
+	env_res.ambient_light_energy = 1.32
 	env_res.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env_res.fog_enabled = true
 	env_res.fog_light_color = Color(0.085, 0.075, 0.14)
-	env_res.fog_density = 0.020
+	env_res.fog_density = 0.013
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -63,11 +66,18 @@ func _setup_environment() -> void:
 
 	moon_light = DirectionalLight3D.new()
 	moon_light.name = "MoonLight"
-	moon_light.light_color = Color(0.82, 0.86, 1.0)
-	moon_light.light_energy = 1.28
+	moon_light.light_color = Color(1.0, 0.90, 0.80)
+	moon_light.light_energy = 1.45
 	moon_light.rotation_degrees = Vector3(-44.0, -34.0, 0.0)
 	moon_light.shadow_enabled = false
 	add_child(moon_light)
+
+	_hero_light = OmniLight3D.new()   # farol cálido que sigue al gato
+	_hero_light.light_color = Color(1.0, 0.68, 0.40)
+	_hero_light.light_energy = 1.1
+	_hero_light.omni_range = 9.0
+	_hero_light.shadow_enabled = false
+	add_child(_hero_light)
 
 func _setup_collision_walls() -> void:
 	var wall_defs = [
@@ -279,13 +289,23 @@ func _build_doors() -> void:
 		beacon.position = Vector3(0, 0.035, 1.15)
 		frame.add_child(beacon)
 
-		_doors[dir] = {"root": root, "wall_plug": wall_plug, "frame": frame, "gate": gate, "beacon": beacon, "beacon_mat": bmat, "is_open": false}
+		var art = MeshInstance3D.new()
+		art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		art.visible = false
+		root.add_child(art)
+		_doors[dir] = {"art": art, "root": root, "wall_plug": wall_plug, "frame": frame, "gate": gate, "beacon": beacon, "beacon_mat": bmat, "is_open": false}
 
 func set_doors(connections: Dictionary, locked: bool, boss_locked: bool = false) -> void:
 	# connections = {"N": room_type_str, "E": room_type_str, ...}
 	for dir in _doors.keys():
 		var info = _doors[dir]
-		if not connections.has(dir):
+		var art: MeshInstance3D = info["art"]
+		var kind: String = connections.get(dir, "")
+		art.visible = kind != "" and kind != "secret"
+		if art.visible:
+			art.mesh = preload("res://scripts/door_art.gd").get_mesh(kind, dir == "S")
+		info["gate"].scale = Vector3(1.0, 1.9, 1.0) if kind == "boss" and dir != "S" else Vector3.ONE
+		if kind == "cracked" or not connections.has(dir):
 			info["wall_plug"].visible = true
 			info["frame"].visible = false
 			info["is_open"] = false
@@ -439,7 +459,42 @@ func enter_limbo_mode() -> void:
 		moon_light.light_color = Color(1.0, 0.92, 0.72)
 		moon_light.light_energy = 1.40
 
+# Vuelve translúcido el pilar que tape al gato o a un perro
+func _fade_pillars() -> void:
+	var targets: Array = get_tree().get_nodes_in_group("enemies")
+	if is_instance_valid(Main.player_ref):
+		targets.append(Main.player_ref)
+	for body in _obstacles_group.get_children():
+		var hide := false
+		for t in targets:
+			var off: Vector3 = body.global_position - t.global_position
+			if off.z > 0.6 and off.z < 4.8 and absf(off.x) < 2.1:
+				hide = true
+				break
+		if body.get_meta("ghost", false) == hide:
+			continue
+		body.set_meta("ghost", hide)
+		for mi in body.find_children("*", "MeshInstance3D", true, false):
+			if not mi.has_meta("solid"):
+				mi.set_meta("solid", mi.material_override)
+			var solid = mi.get_meta("solid")
+			if not hide or not solid is BaseMaterial3D:
+				mi.material_override = solid
+				continue
+			if not _ghost.has(solid):
+				var m: BaseMaterial3D = solid.duplicate()
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color.a = 0.28
+				_ghost[solid] = m
+			mi.material_override = _ghost[solid]
+
 func _process(delta: float) -> void:
+	if is_instance_valid(Main.player_ref) and _hero_light:
+		_hero_light.global_position = Main.player_ref.global_position + Vector3(0, 2.6, 0.8)
+	_fade_clock += delta
+	if _fade_clock >= 0.1:
+		_fade_clock = 0.0
+		_fade_pillars()
 	_time += delta
 	if not _in_limbo:
 		for i in range(_torch_flames.size()):

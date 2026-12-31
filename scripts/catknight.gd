@@ -269,7 +269,7 @@ func attack() -> void:
 func flurry() -> void:
 	if cooldown > 0.0 or _flurry_left > 0 or _cine >= 0.0:
 		return
-	cooldown = FLURRY_COOLDOWN
+	cooldown = 7.0 if player.perks.has("knight_reflex") else FLURRY_COOLDOWN
 	_start_cinematic()
 
 func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
@@ -296,7 +296,7 @@ func _stab(damage: int, offset: float) -> void:
 	_arm.position.z = -0.45
 	create_tween().tween_property(_arm, "position:z", 0.75, 0.07).set_ease(Tween.EASE_OUT)
 	_thrust_fx(player.global_position + side * offset + _aim * 0.6)
-	_hit(6.0, 0.6, 1.2, damage)
+	_hit(7.5 if player.perks.has("knight_lance") else 6.0, 0.6, 1.2, damage)
 	SoundManager.play_hit()
 
 func _sweep(damage: int) -> void:
@@ -307,7 +307,7 @@ func _sweep(damage: int) -> void:
 	_arm.rotation.y = 1.7
 	create_tween().tween_property(_arm, "rotation:y", -1.7, 0.16).set_trans(Tween.TRANS_QUAD)
 	_sweep_arc(Color(0.80, 0.93, 1.0))
-	_hit(5.4, -0.15, 10.0, damage)
+	_hit(6.6 if player.perks.has("knight_lance") else 5.4, -0.15, 10.0, damage)
 	SoundManager.play_laser()
 
 # ---- Efectos pixel art estilo Minecraft ----
@@ -477,7 +477,7 @@ func _spark(at: Vector3) -> void:
 func _start_cinematic() -> void:
 	var cam: Camera3D = player.camera
 	if not is_instance_valid(cam):
-		_flurry_left = FLURRY_STABS
+		_flurry_left = FLURRY_STABS + (8 if player.perks.has("knight_stabs") else 0)
 		return
 	_cine = 0.0
 	_letter_timer = 0.3
@@ -516,7 +516,7 @@ func _process_cinematic(delta: float) -> void:
 		_menacing()
 	if t >= CINE_TIME:
 		_end_cinematic()
-		_flurry_left = FLURRY_STABS
+		_flurry_left = FLURRY_STABS + (8 if player.perks.has("knight_stabs") else 0)
 		_flurry_timer = 0.0
 
 # Pose: de lado, mentón abajo, mano en la cadera y la patita señalando a la cámara
