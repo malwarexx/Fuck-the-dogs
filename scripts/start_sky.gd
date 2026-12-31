@@ -55,23 +55,12 @@ void fragment() {
 	float s = streaks(uv, vec2(70.0, 34.0), 0.22, 1.5) + streaks(uv * vec2(1.0, 1.03), vec2(190.0, 90.0), 0.16, 1.1) * 0.7;
 	s += streaks(uv + 0.37, vec2(34.0, 17.0), 0.13, 1.3) * 1.3;
 	col += vec3(0.86, 0.92, 1.0) * s * smoothstep(0.0, 0.08, el);
-	// montañas, pinos y un castillo en el horizonte
+	// montañas y pinos en el horizonte
 	float a = az * 6.28318;
 	float ridge = 0.075 + 0.035 * sin(a * 5.0) + 0.022 * sin(a * 13.0 + 1.7) + 0.012 * sin(a * 29.0);
 	if (el < ridge) col = vec3(0.035, 0.055, 0.17);
 	float tree = 0.045 + 0.012 * sin(a * 7.0) + abs(fract(az * 150.0) - 0.5) * -0.05 * (0.5 + h(vec2(floor(az * 150.0), 1.0))) + 0.025;
 	if (el < tree) col = vec3(0.012, 0.02, 0.065);
-	float cx = (az - 0.585) * 110.0;
-	if (abs(cx) < 4.0) {
-		float k = floor(cx + 4.0);
-		float top = 0.13 + h(vec2(k, 5.0)) * 0.09 + step(0.5, fract(cx * 3.0)) * 0.006;
-		if (el < top) {
-			col = vec3(0.02, 0.028, 0.085);
-			vec2 w = vec2(fract(cx * 2.0), fract(el * 90.0));
-			if (el > 0.07 && h(floor(vec2(cx * 2.0, el * 90.0))) > 0.86 && w.x > 0.35 && w.x < 0.65 && w.y > 0.25 && w.y < 0.8)
-				col = vec3(1.0, 0.72, 0.30);
-		}
-	}
 	if (el < 0.0) col = vec3(0.012, 0.018, 0.05);
 	ALBEDO = col;
 }
@@ -192,6 +181,8 @@ func _ready() -> void:
 	dome.material_override = sm
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_far.add_child(dome)
+
+	add_child(preload("res://scripts/castle.gd").make(Vector3(52.0, -0.5, -86.0)))
 
 	var at := MOON_DIR.normalized() * MOON_DIST
 	_sprite(_moon(), 38.0, at, _far)

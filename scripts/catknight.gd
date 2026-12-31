@@ -363,7 +363,7 @@ func _seek() -> void:
 func _update_block(delta: float) -> void:
 	var held: bool = Controls.is_focus() and not player.is_cinematic_frozen
 	if held and not _blocking:
-		_parry_window = 0.22
+		_parry_window = 0.30
 	_blocking = held
 	_parry_window = maxf(0.0, _parry_window - delta)
 	_parry_anim = maxf(0.0, _parry_anim - delta)
@@ -413,8 +413,6 @@ func try_melee(attacker: Node) -> bool:
 	var from: Vector3 = attacker.global_position - player.global_position
 	from.y = 0.0
 	_deflect(from.normalized())
-	if attacker.has_method("take_damage"):
-		attacker.take_damage.call_deferred(3)
 	return true
 
 # ---- Efectos pixel art estilo Minecraft ----

@@ -91,12 +91,11 @@ static func warm_up_hp_bar() -> void:
 
 func _build_hp_bar() -> void:
 	warm_up_hp_bar()
-	# Orientado directamente al ángulo fijo 2.5D de la cámara (~46°) SIN billboard shader:
+	# Gira para mirar siempre a la cámara, SIN billboard shader:
 	# así scale.x siempre refleja EXACTAMENTE el % de vida restante (billboard_keep_scale=false antes lo ignoraba!)
-	_hp_bar_root = Node3D.new()
+	_hp_bar_root = preload("res://scripts/face_camera.gd").new()
 	_hp_bar_root.name = "HPBar3D"
 	_hp_bar_root.position = Vector3(0.0, 1.62, 0.0)
-	_hp_bar_root.rotation_degrees = Vector3(-46.0, 0.0, 0.0)
 	add_child(_hp_bar_root)
 
 	var border = MeshInstance3D.new()

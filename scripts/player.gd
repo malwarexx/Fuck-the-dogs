@@ -514,7 +514,7 @@ var _negro_claw_frame: int = -1
 var _negro_blocking: bool = false
 var _negro_parry_timer: float = 0.0   # ventana de parry activa (primeros 0.18s del bloqueo)
 var _negro_shield_node: Node3D = null  # nodo visual del escudo (destruir al soltar)
-const NEGRO_PARRY_WINDOW: float = 0.18
+const NEGRO_PARRY_WINDOW: float = 0.28
 const NEGRO_BLOCK_REDUCTION: float = 0.60  # absorbe 60% del daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o
 
 var can_shoot: bool = true
@@ -3200,6 +3200,62 @@ func _dia_spawn_block_hit_fx() -> void:
 	SoundManager.play_laser()
 
 # Llamado por bullet.gd cuando un proyectil enemigo golpea a negro bloqueando
+func _is_guarding() -> bool:
+	if character_id == "negro":
+		return _negro_blocking
+	return character_id == "catknight" and _knight != null and _knight._blocking
+
+# Bloquear justo antes del golpe: sin daño, el enemigo queda herido y aturdido
+func try_melee_parry(attacker: Node3D) -> bool:
+	var ok := false
+	if character_id == "negro":
+		ok = _negro_blocking and _negro_parry_timer > 0.0
+	elif character_id == "catknight" and _knight != null:
+		ok = _knight.try_melee(attacker)
+	if not ok:
+		return false
+	is_invulnerable = true
+	invuln_timer = 0.5
+	SoundManager.play_upgrade()
+	_parry_text(global_position + Vector3(0, 2.4, 0))
+	_stun_enemy.call_deferred(attacker, 4 + maxi(bullet_damage - 1, 0))
+	return true
+
+func _stun_enemy(enemy: Node3D, damage: int) -> void:
+	if not is_instance_valid(enemy):
+		return
+	var away := enemy.global_position - global_position
+	away.y = 0.0
+	if enemy is CharacterBody3D:
+		enemy.move_and_collide(away.normalized() * 1.8)
+	preload("res://scripts/dia_fx.gd").crit(get_tree().current_scene, enemy.global_position + Vector3(0, 1.0, 0))
+	if enemy.has_method("take_damage"):
+		enemy.take_damage(damage)
+	if "is_dead" in enemy and enemy.is_dead:
+		return
+	enemy.set_physics_process(false)
+	var id := enemy.get_instance_id()
+	get_tree().create_timer(1.0, false).timeout.connect(func():
+		var e = instance_from_id(id)
+		if e != null:
+			e.set_physics_process(true))
+
+func _parry_text(at: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = "¡PARRY!"
+	label.font_size = 72
+	label.outline_size = 18
+	label.pixel_size = 0.009
+	label.modulate = Color(1.0, 0.82, 0.25)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	get_tree().current_scene.add_child(label)
+	label.global_position = at
+	var tw := label.create_tween()
+	tw.tween_property(label, "global_position", at + Vector3(0, 0.9, 0), 0.6)
+	tw.parallel().tween_property(label, "modulate:a", 0.0, 0.25).set_delay(0.35)
+	tw.tween_callback(label.queue_free)
+
 func try_negro_block(incoming_dmg: int, hit_node: Node3D, hit_dir: Vector3) -> int:
 	if character_id == "catknight" and _knight != null:
 		return _knight.try_block(incoming_dmg, hit_dir)
@@ -3458,6 +3514,12 @@ func mage_buff(kind: String) -> void:
 func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = null) -> void:
 	if is_invulnerable or _pelu_sleeping or current_hp <= 0:
 		return
+	# Parry o guardia contra golpes cuerpo a cuerpo
+	if attacker is Node3D:
+		if try_melee_parry(attacker):
+			return
+		if _is_guarding():
+			amount = maxi(1, int(amount / 2.0))
 	# Escudo de runa: aguanta un golpe
 	if mage_shield:
 		mage_shield = false
@@ -3475,8 +3537,6 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		var atk_dist: float = attacker.global_position.distance_to(global_position) if attacker is Node3D else 0.0
 		if atk_dist <= DIA_THORNS_RANGE:
 			attacker.take_damage(DIA_THORNS_DMG)
-	if character_id == "catknight" and _knight != null and _knight.try_melee(attacker):
-		return
 	if perks.has("second_wind") and not perks.has("second_wind_used") and hp_exact + dia_gold - float(amount) < 1.0:
 		perks["second_wind_used"] = true
 		hp_exact = 4.0 + float(amount)
