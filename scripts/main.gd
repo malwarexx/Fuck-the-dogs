@@ -16,6 +16,7 @@ class_name Main
 
 const BossAngelClass = preload("res://scripts/boss_angel.gd")
 const RoomDeco = preload("res://scripts/room_deco.gd")
+const RoomAmbience = preload("res://scripts/room_ambience.gd")
 const PeluEffectsClass = preload("res://scripts/pelu_effects.gd")
 
 var score: int = 0
@@ -754,6 +755,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
+	RoomAmbience.build(_room_props, arena, coord, str(room["type"]))
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
 
@@ -826,9 +828,12 @@ func _spawn_enemies_deferred(pool: Array, count: int, hp_bonus: int, spd_mult: f
 	var sc: PackedScene = pool[randi() % pool.size()]
 	var enemy = sc.instantiate() as DogBase
 	var spawn_pos = Vector3.ZERO
-	for _a in range(15):
-		var cand = Vector3(randf_range(-16.5, 16.5), 0.0, randf_range(-10.0, 10.0))
-		if not is_instance_valid(player) or cand.distance_to(player.global_position) > 7.0:
+	for _a in range(40):
+		# toda la sala grande, sin caer dentro de pilares, muros o estatuas
+		var cand = Vector3(randf_range(-26.0, 26.0), 0.0, randf_range(-15.0, 15.0))
+		if RoomAmbience.blocked(arena, cand, 1.0):
+			continue
+		if not is_instance_valid(player) or (cand.distance_to(player.global_position) > 7.0 and cand.distance_to(player.global_position) < 26.0):
 			spawn_pos = cand
 			break
 	enemy.set_meta("bullets_node", bullets_container)
@@ -925,13 +930,14 @@ func _spawn_room_obstacles(room: Dictionary) -> void:
 	rng.seed = hash(str(current_coord))
 
 	var candidates: Array[Vector3] = []
-	for _i in range(40):
-		var x = rng.randf_range(-14.0, 14.0)
-		var z = rng.randf_range(-8.0, 8.0)
+	for _i in range(60):
+		var x = rng.randf_range(-26.0, 26.0)
+		var z = rng.randf_range(-15.0, 15.0)
 		var pos = Vector3(x, 0.0, z)
 		if pos.length() < 4.0: continue
-		if absf(x) > 12.5 and absf(z) < 2.5: continue
-		if absf(z) > 7.5 and absf(x) < 2.5: continue
+		if absf(x) > 23.0 and absf(z) < 3.0: continue
+		if absf(z) > 13.0 and absf(x) < 3.0: continue
+		if RoomAmbience.blocked(arena, pos, 0.9): continue
 		candidates.append(pos)
 
 	for i in range(candidates.size() - 1, 0, -1):
@@ -939,7 +945,7 @@ func _spawn_room_obstacles(room: Dictionary) -> void:
 		var tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp
 
 	var placed = 0
-	var max_obs = 2 + int(room.get("diff", 1))
+	var max_obs = 4 + int(room.get("diff", 1))   # sala más grande, más objetos
 
 	for pos in candidates:
 		if placed >= max_obs: break

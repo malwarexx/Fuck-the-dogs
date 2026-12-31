@@ -383,10 +383,18 @@ const DIA_BLOCK_PUSHBACK: float = 2.5 # cuÃƒÆ’Ã†â€™Ãƒâ€ Ã¢�
 @export var max_hp: int = 10
 @export var camera_zoom: float = 1.0
 var cam_yaw := 0.0
+var cam_pitch := 0.0                      # inclinación extra de la cámara
+const CAM_PITCH_MIN := deg_to_rad(-15.0)  # más rasante
+const CAM_PITCH_MAX := deg_to_rad(20.0)   # más desde arriba
+
+func tilt_camera(amount: float) -> void:
+	cam_pitch = clampf(cam_pitch + amount, CAM_PITCH_MIN, CAM_PITCH_MAX)
 var _mouse_look: CanvasLayer = null
 
 func cam_offset() -> Vector3:
-	return (_cam_base_offset / camera_zoom).rotated(Vector3.UP, cam_yaw)
+	var off := _cam_base_offset / camera_zoom
+	var side := off.cross(Vector3.UP).normalized()
+	return off.rotated(side, cam_pitch).rotated(Vector3.UP, cam_yaw)
 
 @export var dash_speed: float = 25.0
 @export var dash_duration: float = 0.18
@@ -987,9 +995,9 @@ func get_camera_base_offset() -> Vector3:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_zoom = clampf(camera_zoom + 0.1, 0.65, 1.8)
+			camera_zoom = clampf(camera_zoom + 0.1, 0.85, 1.8)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_zoom = clampf(camera_zoom - 0.1, 0.65, 1.8)
+			camera_zoom = clampf(camera_zoom - 0.1, 0.85, 1.8)
 		elif event.button_index == MOUSE_BUTTON_RIGHT and character_id == "pelu" and pelu_charge >= PELU_CHARGE_MAX:
 			# El HUD anuncia [CLICK DERECHO] para la siesta: debe funcionar siempre,
 			# aunque el jugador haya reasignado la tecla de dash/especial.

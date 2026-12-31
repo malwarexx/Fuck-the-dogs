@@ -52,8 +52,12 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and Controls.matches_event("cam_lock", event):
 		locked = not locked
-	elif locked and event is InputEventMouseMotion and not get_tree().paused:
-		player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
+	elif event is InputEventMouseMotion and not get_tree().paused:
+		if locked:
+			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
+			player.tilt_camera(event.relative.y * SENSITIVITY)
+		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:   # sin bloquear: arrastra la rueda
+			player.tilt_camera(event.relative.y * SENSITIVITY)
 
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
