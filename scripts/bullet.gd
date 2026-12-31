@@ -25,8 +25,8 @@ var _homing_search_timer: float = 0.0
 
 var bounce_count: int = 0
 const MAX_BOUNCES: int = 1
-const ARENA_HALF_X: float = 19.6
-const ARENA_HALF_Z: float = 12.6
+const ARENA_HALF_X: float = Arena.HALF_X - 0.2
+const ARENA_HALF_Z: float = Arena.HALF_Z - 0.2
 const BULLET_Y: float = 0.78
 
 # Onda en media luna de NEGRO: sprite pixelado estilo sweep attack (8 frames de
@@ -555,7 +555,7 @@ func _physics_process(delta: float) -> void:
 				_orient_to_direction()
 				if mesh_node:
 					mesh_node.material_override = _mat_arrow_bounced
-		elif absf(global_position.x) > 30.0 or absf(global_position.z) > 22.0:
+		elif absf(global_position.x) > Arena.HALF_X + 1.0 or absf(global_position.z) > Arena.HALF_Z + 1.0:
 			queue_free()
 	else:
 		lifetime -= delta

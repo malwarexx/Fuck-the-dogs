@@ -283,7 +283,7 @@ func _build_courtyard() -> void:
 		Vector3(wall_x, 0, -gap_h - 0.5), Vector3(wall_x, 0, gap_h + 0.5),
 	]
 	for p_pos in pillar_positions:
-		var ph = LOW_WALL_SOUTH if p_pos.z > 0.0 else (wh + 0.6)
+		var ph := 8.0
 		_append_box_to_st(st_stone, Vector3(1.5, ph, 1.5), Transform3D(Basis(), p_pos + Vector3(0, ph * 0.5, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.4, 1.85), Transform3D(Basis(), p_pos + Vector3(0, ph + 0.18, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.3, 1.85), Transform3D(Basis(), p_pos + Vector3(0, 0.15, 0)))
@@ -299,11 +299,11 @@ func _build_courtyard() -> void:
 	# Árboles muertos + poste cartel
 	var st_wood = SurfaceTool.new(); st_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_box_to_st(st_wood, Vector3(0.18, 1.7, 0.18), Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(-5.0))), Vector3(-11.0, 0.85, -(HALF_Z - 0.15))))
-	for i in range(18):
+	for i in range(28):
 		var side = i % 3
-		var tx = rng.randf_range(-45.0, 45.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 3.5, HALF_X + 10.5))
-		var tz = rng.randf_range(-38.0, -HALF_Z - 3.6) if side == 0 else rng.randf_range(-27.0, 21.0)
-		var s = rng.randf_range(0.9, 1.4)
+		var tx = rng.randf_range(-45.0, 45.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 7.0, HALF_X + 16.0))
+		var tz = rng.randf_range(-42.0, -HALF_Z - 7.0) if side == 0 else rng.randf_range(-27.0, 21.0)
+		var s = rng.randf_range(2.0, 3.1)
 		var root_xf = Transform3D(Basis.from_euler(Vector3(0, rng.randf_range(0, TAU), 0)).scaled(Vector3.ONE * s), Vector3(tx, 0, tz))
 		_append_cyl_to_st(st_wood, 0.22, 0.52, 5.2, 5, root_xf * Transform3D(Basis.from_euler(Vector3(0.07, 0, -0.05)), Vector3(0, 2.6, 0)))
 		_append_cyl_to_st(st_wood, 0.08, 0.20, 2.8, 4, root_xf * Transform3D(Basis.from_euler(Vector3(0.21, 0, -0.84)), Vector3(1.1, 4.4, 0.2)))
@@ -514,8 +514,8 @@ static func _get_pillar_mesh() -> ArrayMesh:
 		var bm := BoxMesh.new()
 		for d in [
 			[Vector3(2.4, 0.35, 2.4), Vector3(0, 0.175, 0)],
-			[Vector3(2.0, 2.7, 2.0), Vector3(0, 1.6, 0)],
-			[Vector3(2.4, 0.3, 2.4), Vector3(0, 3.05, 0)],
+			[Vector3(2.0, 7.7, 2.0), Vector3(0, 4.1, 0)],
+			[Vector3(2.4, 0.3, 2.4), Vector3(0, 8.05, 0)],
 		]:
 			bm = BoxMesh.new(); bm.size = d[0]
 			st.append_from(bm, 0, Transform3D(Basis(), d[1]))
@@ -523,7 +523,7 @@ static func _get_pillar_mesh() -> ArrayMesh:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, PS2Materials.get_mat("stone_pillar"))
 		var st2 = SurfaceTool.new(); st2.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var gm := BoxMesh.new(); gm.size = Vector3(2.55, 0.25, 2.55)
-		st2.append_from(gm, 0, Transform3D(Basis(), Vector3(0, 3.3, 0)))
+		st2.append_from(gm, 0, Transform3D(Basis(), Vector3(0, 8.3, 0)))
 		st2.commit(mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, PS2Materials.get_mat("limbo_gold"))
 		_pillar_mesh = mesh
@@ -572,7 +572,7 @@ func set_room_layout(layout_id: int) -> void:
 		body.position = sp
 		body.set_meta("fade_hx", 1.2)
 		body.set_meta("fade_hz", 1.2)
-		body.set_meta("fade_top", 3.4)
+		body.set_meta("fade_top", 8.4)
 		body.set_meta("cull_r", 2.6)
 		var col = CollisionShape3D.new()
 		var bshape = BoxShape3D.new()

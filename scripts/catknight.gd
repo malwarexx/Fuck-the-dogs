@@ -817,7 +817,7 @@ func _process(delta: float) -> void:
 		return
 	# flota detrás del gatito, mirando a donde apuntas
 	var a := _aim_now()
-	var home: Vector3 = player.global_position - a * 0.8 + Vector3(a.z, 0, -a.x) * -0.5
+	var home: Vector3 = player.global_position - a * 0.1 + Vector3(a.z, 0, -a.x) * 1.7   # a la izquierda, sin tapar la cámara
 	home.y += 0.12 + sin(_time * 2.5) * 0.09
 	global_position = global_position.lerp(home, minf(1.0, delta * 10.0))
 	rotation.y = lerp_angle(rotation.y, atan2(a.x, a.z), minf(1.0, delta * 8.0))

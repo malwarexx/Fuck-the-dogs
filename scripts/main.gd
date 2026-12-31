@@ -755,6 +755,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
 	RoomAmbience.build(_room_props, arena, coord, str(room["type"]))
+	preload("res://scripts/cave_decor.gd").build(_room_props, arena, coord, str(room["type"]))
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
 
