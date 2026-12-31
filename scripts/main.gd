@@ -74,6 +74,7 @@ static var player_ref: Node3D = null
 @onready var btn_victory_menu: Button = $UI/VictoryPanel/VBox/BtnVictoryMenu
 
 var _minimap: DungeonMinimap = null
+var _level_label: Label = null
 var _weapon_label: Label = null
 var _pelu_charge_label: Label = null
 var _room_fade: ColorRect = null
@@ -88,6 +89,15 @@ var _floating_cards: Array[Control] = []
 var _cards_time: float = 0.0
 var _card_layer: CanvasLayer = null   # pre-creado en _ready, evita spike al abrir
 var _card_prev_3d_scale: float = 0.55
+
+# Experiencia, subidas de nivel y optimización de render
+var _exp_orbs: Array[Dictionary] = []
+var _pending_stat_picks: int = 0
+var _stat_panel: CanvasLayer = null
+var _run_ready: bool = false
+var _cull_timer: float = 0.0
+static var _exp_orb_mesh: Mesh = null
+static var _exp_orb_mat: StandardMaterial3D = null
 
 static var _sign_wood_mesh: Mesh = null
 static var _sign_iron_mesh: Mesh = null
@@ -199,7 +209,11 @@ func _ready() -> void:
 			_on_pelu_state_changed(0, Player.PELU_CHARGE_MAX, false, 0.0)
 
 	if controls_label:
-		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | Esc: Pausa"
+		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | M: Mapa | Esc: Pausa"
+
+	if is_instance_valid(player):
+		_pending_stat_picks = Progression.pending(player.character_id)
+	_refresh_progress_hud()
 
 	_generate_dungeon()
 	_enter_room(Vector2i.ZERO, "")
@@ -210,6 +224,7 @@ func _setup_dungeon_hud() -> void:
 	var hud = get_node("UI/HUD")
 
 	_minimap = DungeonMinimap.new()
+	_minimap.main = self
 	_minimap.anchor_left = 1.0
 	_minimap.anchor_right = 1.0
 	_minimap.anchor_top = 0.0
@@ -219,6 +234,24 @@ func _setup_dungeon_hud() -> void:
 	_minimap.offset_top = 18.0
 	_minimap.offset_bottom = 146.0
 	hud.add_child(_minimap)
+
+	# Nivel / experiencia / estadísticas debajo del minimapa
+	_level_label = Label.new()
+	_level_label.anchor_left = 1.0
+	_level_label.anchor_right = 1.0
+	_level_label.anchor_top = 0.0
+	_level_label.anchor_bottom = 0.0
+	_level_label.offset_left = -258.0
+	_level_label.offset_right = -18.0
+	_level_label.offset_top = 184.0
+	_level_label.offset_bottom = 222.0
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level_label.add_theme_font_size_override("font_size", 13)
+	_level_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.50))
+	_level_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	_level_label.add_theme_constant_override("shadow_offset_y", 2)
+	hud.add_child(_level_label)
 
 	_weapon_label = Label.new()
 	_weapon_label.anchor_left = 0.0
@@ -682,7 +715,9 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	room["visited"] = true
 	_door_grace_timer = 0.55
 
-	# Limpiar entidades previas
+	# Recoger la experiencia que quedara flotando antes de cambiar de sala
+	_flush_exp_orbs()
+	# Limpiar entidades previas (solo existe la sala actual)
 	for e in enemies_container.get_children(): e.queue_free()
 	for b in bullets_container.get_children(): b.queue_free()
 	for p in _room_props.get_children(): p.queue_free()
@@ -691,6 +726,9 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	var layout: int = room["layout"]
 	if room["type"] == "combat":
 		layout = [0, 1, 0, 2, 3, 4, 0, 5][posmod(hash(Vector3i(coord.x, coord.y, _deco_seed)), 8)]
+	# La catedral del Limbo solo se renderiza en la sala del jefe
+	if room["type"] != "boss":
+		arena.exit_limbo_mode()
 	arena.set_room_layout(layout)
 	if room["type"] != "boss":
 		var theme := posmod(coord.x * 2 + coord.y * 3 + _deco_seed, RoomDeco.THEMES)
@@ -1319,6 +1357,23 @@ func _process(delta: float) -> void:
 		fps_label.text = "FPS: %d" % fps
 		fps_label.modulate = Color(0.25, 1.0, 0.4) if fps >= 55 else (Color(1.0, 0.85, 0.2) if fps >= 30 else Color(1.0, 0.3, 0.3))
 
+	# Experiencia: orbes que sueltan los enemigos
+	if not _exp_orbs.is_empty():
+		_process_exp_orbs(delta)
+
+	# Elección de estadística pendiente tras subir de nivel
+	if _pending_stat_picks > 0 and _run_ready and not is_paused and not get_tree().paused \
+			and not is_game_over and not is_victory and not _card_anim_active \
+			and not upgrade_panel.visible and not _is_transitioning_room and not is_boss_wave \
+			and is_instance_valid(player) and not player.is_cinematic_frozen:
+		_show_stat_choice()
+
+	# Optimización: ocultar lo que queda fuera del FOV de la cámara
+	_cull_timer += delta
+	if _cull_timer >= 0.1:
+		_cull_timer = 0.0
+		_update_render_culling()
+
 	if _door_grace_timer > 0.0:
 		_door_grace_timer -= delta
 	if _boss_door_warn_cd > 0.0:
@@ -1381,6 +1436,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		if event.keycode == KEY_ESCAPE:
 			_toggle_pause()
+		# Tecla M — ampliar / reducir el minimapa
+		elif event.keycode == KEY_M:
+			_toggle_minimap_big()
 		# Tecla E — interactuar con pedestal cercano
 		elif (event.keycode == KEY_E or Controls.matches_event("interact", event)) and not _card_anim_active and not upgrade_panel.visible:
 			_try_interact()
@@ -1419,6 +1477,7 @@ func _skip_to_boss() -> void:
 
 func _toggle_pause() -> void:
 	if upgrade_panel.visible: return
+	if _stat_panel != null and _stat_panel.visible: return
 	is_paused = !is_paused
 	pause_panel.visible = is_paused
 	get_tree().paused = is_paused
@@ -1435,6 +1494,7 @@ func _on_enemy_died(_enemy: Node3D) -> void:
 	score_label.text = "Perros derrotados: %d" % score
 	if is_instance_valid(player):
 		player.on_enemy_killed()
+	_drop_enemy_exp(_enemy)
 	if not is_boss_wave:
 		var living = 0
 		for e in enemies_container.get_children():
@@ -1628,6 +1688,11 @@ func _on_boss_hp_changed(cur_hp: int, m_hp: int, phase: int) -> void:
 
 func _on_boss_defeat_started(boss: Node3D) -> void:
 	is_victory = true; boss_hp_container.visible = false
+	if is_instance_valid(player):
+		# Gran recompensa de experiencia por derrotar al jefe final
+		Progression.add_exp(player.character_id, 150 + 40 * Progression.level_of(player.character_id))
+		_pending_stat_picks = Progression.pending(player.character_id)
+		_refresh_progress_hud()
 	if is_instance_valid(player): player.is_cinematic_frozen = true
 	for b in bullets_container.get_children():
 		if b.has_method("despawn"): b.despawn()
@@ -1723,7 +1788,8 @@ func _on_boss_defeat_started(boss: Node3D) -> void:
 	SoundManager.play_victory()
 	await get_tree().create_timer(2.0).timeout
 	var char_name = Player.CHARACTERS[player.character_id]["name"] if is_instance_valid(player) and Player.CHARACTERS.has(player.character_id) else "GATO GUERRERO"
-	victory_stats.text = "Personaje: %s\nPerros masacrados: %d\nEl santuario ha sido purificado en sangre." % [char_name, score]
+	var char_level: int = Progression.level_of(player.character_id) if is_instance_valid(player) else 1
+	victory_stats.text = "Personaje: %s  (Nivel %d)\nPerros masacrados: %d\nEl santuario ha sido purificado en sangre." % [char_name, char_level, score]
 	victory_panel.visible = true
 
 func _show_banner(text: String, col: Color = Color.WHITE) -> void:
@@ -1881,39 +1947,289 @@ func _show_floor_chain_sign(title_text: String, subtitle_text: String) -> void:
 	tw.chain().tween_callback(sign_root.queue_free)
 
 # ==============================================================================
-# MINIMAPA ESTILO BINDING OF ISAAC (AUTO-AJUSTE PROCEDURAL ARRIBA-DERECHA)
+# PROGRESO POR PERSONAJE: NIVEL, EXPERIENCIA Y ESTADÍSTICAS
+# ==============================================================================
+func _refresh_progress_hud() -> void:
+	if not is_instance_valid(_level_label) or not is_instance_valid(player):
+		return
+	var cid: String = player.character_id
+	var d: Dictionary = Progression.get_data(cid)
+	var lv: int = Progression.level_of(cid)
+	_level_label.text = "Nv %d  XP %d/%d\nDaño %d  ·  Energía %d  ·  Resist. %d" % [
+		lv, int(d["xp"]), Progression.xp_needed(lv),
+		int(d["dmg"]), int(d["energy"]), int(d["res"])]
+
+func _toggle_minimap_big() -> void:
+	if not is_instance_valid(_minimap):
+		return
+	_minimap.toggle_big()
+	if is_instance_valid(_level_label):
+		if _minimap.big:
+			_level_label.offset_top = 424.0
+			_level_label.offset_bottom = 462.0
+		else:
+			_level_label.offset_top = 184.0
+			_level_label.offset_bottom = 222.0
+
+func _setup_stat_panel() -> void:
+	if _stat_panel != null:
+		return
+	var panel: CanvasLayer = preload("res://scripts/stat_choice.gd").new()
+	panel.name = "StatChoicePanel"
+	add_child(panel)
+	panel.stat_chosen.connect(_on_stat_chosen)
+	_stat_panel = panel
+
+func _show_stat_choice() -> void:
+	if _pending_stat_picks <= 0 or not is_instance_valid(player):
+		return
+	if get_tree().paused:
+		return
+	_setup_stat_panel()
+	var cid: String = player.character_id
+	var cname: String = str(Player.CHARACTERS.get(cid, {}).get("name", cid.to_upper()))
+	var show_level: int = Progression.level_of(cid) - (_pending_stat_picks - 1)
+	_stat_panel.open(cname, show_level, Progression.get_data(cid).duplicate())
+	get_tree().paused = true
+
+func _on_stat_chosen(kind: String) -> void:
+	if is_instance_valid(player):
+		Progression.choose_stat(player.character_id, kind)
+		_pending_stat_picks = Progression.pending(player.character_id)
+		player.on_stat_chosen(kind)
+		_refresh_progress_hud()
+	get_tree().paused = false
+	if _pending_stat_picks > 0:
+		call_deferred("_show_stat_choice")
+
+# --- Experiencia: los enemigos sueltan orbes que vuelan hacia el jugador ---
+func _drop_enemy_exp(enemy: Node3D) -> void:
+	if not is_instance_valid(enemy) or not is_instance_valid(player):
+		return
+	var base := 6
+	var scr = enemy.get_script()
+	if scr != null:
+		match String(scr.resource_path).get_file():
+			"enemy_archer.gd": base = 6
+			"enemy_sword.gd": base = 7
+			"enemy_bomber.gd": base = 8
+			"enemy_mage.gd": base = 10
+			"enemy_charger.gd": base = 12
+	var elite: bool = bool(enemy.get("_is_elite"))
+	var room: Dictionary = rooms.get(current_coord, {})
+	var diff := int(room.get("diff", 1))
+	var total: int = Progression.exp_for_enemy(base, diff, _get_cleared_combat_rooms(), elite)
+	_spawn_exp_orbs(enemy.global_position, total)
+
+func _spawn_exp_orbs(pos: Vector3, total: int) -> void:
+	if total <= 0 or not is_instance_valid(player):
+		return
+	if _exp_orb_mesh == null:
+		var sm := SphereMesh.new()
+		sm.radius = 0.17; sm.height = 0.34; sm.radial_segments = 6; sm.rings = 3
+		_exp_orb_mesh = sm
+	if _exp_orb_mat == null:
+		_exp_orb_mat = PS2Materials.make_unshaded(Color(1.0, 0.86, 0.32))
+	var count: int = clampi(int(ceil(float(total) / 4.0)), 1, 5)
+	var remaining := total
+	for i in range(count):
+		var value: int = remaining / (count - i)
+		remaining -= value
+		var mi := MeshInstance3D.new()
+		mi.mesh = _exp_orb_mesh
+		mi.material_override = _exp_orb_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = pos + Vector3(randf_range(-0.35, 0.35), 0.78 + randf_range(-0.1, 0.3), randf_range(-0.35, 0.35))
+		mi.scale = Vector3.ONE * clampf(0.75 + float(value) * 0.05, 0.75, 1.6)
+		add_child(mi)
+		var ang := randf() * TAU
+		var spd := randf_range(2.2, 4.2)
+		_exp_orbs.append({
+			"node": mi,
+			"vel": Vector3(cos(ang) * spd, randf_range(1.5, 3.2), sin(ang) * spd),
+			"value": value,
+			"age": 0.0,
+		})
+
+func _process_exp_orbs(delta: float) -> void:
+	for i in range(_exp_orbs.size() - 1, -1, -1):
+		var orb: Dictionary = _exp_orbs[i]
+		var node = orb["node"]
+		if not is_instance_valid(node) or not is_instance_valid(player):
+			_exp_orbs.remove_at(i)
+			continue
+		var age: float = float(orb["age"]) + delta
+		orb["age"] = age
+		var ppos: Vector3 = player.global_position + Vector3(0, 0.75, 0)
+		if age < 0.28:
+			var vel: Vector3 = orb["vel"]
+			vel.y -= 9.0 * delta
+			node.position += vel * delta
+			if node.position.y < 0.35:
+				node.position.y = 0.35
+				vel.y = absf(vel.y) * 0.35
+			orb["vel"] = vel
+		else:
+			var to_p: Vector3 = ppos - node.position
+			var dist := to_p.length()
+			if dist <= 0.85 or age > 14.0:
+				_collect_exp_orb(int(orb["value"]))
+				node.queue_free()
+				_exp_orbs.remove_at(i)
+				continue
+			var spd: float = minf(22.0, 5.0 + age * 14.0)
+			node.position += to_p / maxf(dist, 0.001) * spd * delta
+			node.rotation.y += delta * 7.0
+
+func _collect_exp_orb(value: int) -> void:
+	if not is_instance_valid(player):
+		return
+	var res: Dictionary = Progression.add_exp(player.character_id, value)
+	_pending_stat_picks = Progression.pending(player.character_id)
+	_refresh_progress_hud()
+	if int(res.get("levels", 0)) > 0:
+		_show_banner("¡SUBISTE AL NIVEL %d!" % int(res["level"]), Color(1.0, 0.88, 0.35))
+		SoundManager.play_upgrade()
+
+func _flush_exp_orbs() -> void:
+	if _exp_orbs.is_empty():
+		return
+	var total := 0
+	for orb in _exp_orbs:
+		var node = orb["node"]
+		if is_instance_valid(node):
+			node.queue_free()
+		total += int(orb["value"])
+	_exp_orbs.clear()
+	if total > 0 and is_instance_valid(player):
+		_collect_exp_orb(total)
+
+# ==============================================================================
+# OPTIMIZACIÓN DE RENDER: SOLO LO QUE ESTÁ DENTRO DEL FOV DE LA CÁMARA
+# ==============================================================================
+func _in_frustum_cull(point: Vector3, radius: float, planes: Array[Plane]) -> bool:
+	# Los planos de Camera3D.get_frustum() miran hacia dentro: negativo = dentro.
+	# Se deja un margen de `radius` para no ocultar objetos que rocen el borde.
+	for pl in planes:
+		if pl.distance_to(point) > radius:
+			return false
+	return true
+
+func _update_render_culling() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(player.camera):
+		return
+	var cam: Camera3D = player.camera
+	if not cam.is_inside_tree():
+		return
+	var planes: Array[Plane] = cam.get_frustum()
+	if planes.size() < 6:
+		return
+	# Enemigos (el jefe incluido)
+	for e in enemies_container.get_children():
+		if e is Node3D and is_instance_valid(e):
+			e.visible = _in_frustum_cull(e.global_position + Vector3(0, 0.9, 0), 2.0, planes)
+	# Proyectiles
+	for b in bullets_container.get_children():
+		if b is Node3D and is_instance_valid(b):
+			b.visible = _in_frustum_cull(b.global_position, 1.2, planes)
+	# Obstáculos, TNT, jarrones, trampas, comida
+	for n in _obstacle_nodes:
+		if is_instance_valid(n):
+			n.visible = _in_frustum_cull(n.global_position + Vector3(0, 0.5, 0), 1.8, planes)
+	# Pedestales
+	for ped in _active_pedestals:
+		var pn: Node3D = ped.get("node")
+		if is_instance_valid(pn):
+			pn.visible = _in_frustum_cull(pn.global_position + Vector3(0, 1.2, 0), 2.8, planes)
+	# Orbes de experiencia
+	for orb in _exp_orbs:
+		var on: Node3D = orb.get("node")
+		if is_instance_valid(on):
+			on.visible = _in_frustum_cull(on.global_position, 0.6, planes)
+	# Decoración fusionada de la sala (caja envolvente)
+	for n in _room_props.get_children():
+		if n is VisualInstance3D and is_instance_valid(n):
+			var aabb: AABB = n.get_aabb()
+			var xf: Transform3D = n.global_transform
+			var center_w: Vector3 = xf * aabb.get_center()
+			var sc: Vector3 = xf.basis.get_scale()
+			var rad: float = aabb.size.length() * 0.5 * maxf(sc.x, maxf(sc.y, sc.z))
+			n.visible = _in_frustum_cull(center_w, rad, planes)
+	# Pilares de la arena
+	if is_instance_valid(arena) and is_instance_valid(arena._obstacles_group):
+		for p in arena._obstacles_group.get_children():
+			if p is Node3D and is_instance_valid(p):
+				p.visible = _in_frustum_cull(p.global_position + Vector3(0, 1.4, 0), 2.3, planes)
+
+# ==============================================================================
+# MINIMAPA ESTILO BINDING OF ISAAC — ROTA CON LA CÁMARA, RADAR DE SALA Y [M]
 # ==============================================================================
 class DungeonMinimap extends Control:
+	const NORMAL_SIZE := Vector2(160.0, 128.0)
+	const BIG_SIZE := Vector2(420.0, 400.0)
+	const BASE_CELL := Vector2(22.0, 16.0)
+	const BIG_CELL := Vector2(30.0, 22.0)
+	const GAP := 3.0
+	const WALL_PAD := 8.0
+	var main: Node = null
+	var big: bool = false
 	var _rooms: Dictionary = {}
 	var _cur: Vector2i = Vector2i.ZERO
+	var _last_heading: Vector2 = Vector2(0.0, 1.0)
+	var _clock: float = 0.0
+	var _pulse: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		z_index = 4
+		clip_contents = true
 
 	func update_map(rooms: Dictionary, cur: Vector2i) -> void:
 		_rooms = rooms; _cur = cur
 		queue_redraw()
 
+	func toggle_big() -> void:
+		big = not big
+		var s: Vector2 = BIG_SIZE if big else NORMAL_SIZE
+		anchor_left = 1.0; anchor_right = 1.0; anchor_top = 0.0; anchor_bottom = 0.0
+		offset_right = -18.0
+		offset_left = -18.0 - s.x
+		offset_top = 18.0
+		offset_bottom = 18.0 + s.y
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_clock += delta
+		_pulse += delta
+		if _clock >= 0.05:
+			_clock = 0.0
+			queue_redraw()
+
+	func _room_color(r: Dictionary) -> Color:
+		var col := Color(0.24, 0.21, 0.28, 0.9)
+		match r["type"]:
+			"start": col = Color(0.32, 0.44, 0.50, 0.95)
+			"treasure": col = Color(0.76, 0.34, 0.94, 0.95)
+			"shrine": col = Color(0.92, 0.72, 0.24, 0.95)
+			"boss": col = Color(0.86, 0.14, 0.22, 0.95)
+			"secret": col = Color(0.35, 0.9, 0.55, 0.95)
+			"combat":
+				col = Color(0.36, 0.34, 0.40, 0.9) if r["cleared"] else Color(0.62, 0.16, 0.22, 0.92)
+		return col
+
 	func _draw() -> void:
-		draw_rect(Rect2(0, 0, size.x, size.y), Color(0.05, 0.035, 0.06, 0.86))
-		draw_rect(Rect2(0, 0, size.x, size.y), Color(0.76, 0.58, 0.24, 0.85), false, 2.0)
+		var w := size.x; var h := size.y
+		draw_rect(Rect2(0, 0, w, h), Color(0.05, 0.035, 0.06, 0.92 if big else 0.86))
+		draw_rect(Rect2(0, 0, w, h), Color(0.76, 0.58, 0.24, 0.9), false, 2.0)
 		if _rooms.is_empty():
 			return
+		var yaw := 0.0
+		if main != null and is_instance_valid(main.player):
+			yaw = float(main.player.cam_yaw)
+		var cos_y := cos(yaw)
+		var sin_y := sin(yaw)
 
-		var min_x = 999; var max_x = -999
-		var min_y = 999; var max_y = -999
-		for coord in _rooms.keys():
-			min_x = mini(min_x, coord.x); max_x = maxi(max_x, coord.x)
-			min_y = mini(min_y, coord.y); max_y = maxi(max_y, coord.y)
-
-		var cols = maxi(1, max_x - min_x + 1)
-		var rows = maxi(1, max_y - min_y + 1)
-		var pad = 10.0
-		var gap = 3.0
-		var cell_w = minf(22.0, (size.x - pad * 2.0 - gap * (cols - 1)) / float(cols))
-		var cell_h = minf(16.0, (size.y - pad * 2.0 - gap * (rows - 1)) / float(rows))
-		var total_w = cols * cell_w + (cols - 1) * gap
-		var total_h = rows * cell_h + (rows - 1) * gap
-		var origin = Vector2((size.x - total_w) * 0.5, (size.y - total_h) * 0.5)
-
-		# Determinar cuartos descubiertos (visitados o adyacentes a uno visitado)
+		# Salas descubiertas (visitadas o adyacentes a una visitada)
 		var discovered: Dictionary = {}
 		for coord in _rooms.keys():
 			if _rooms[coord]["visited"]:
@@ -1921,42 +2237,166 @@ class DungeonMinimap extends Control:
 				for dv in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
 					if _rooms.has(coord + dv):
 						discovered[coord + dv] = true
-
-		# Pasillos de conexión entre cuartos descubiertos
 		for k in discovered.keys():
 			if not _rooms.has(k) or _rooms[k].get("hidden", false):
 				discovered.erase(k)
+
+		var area := Rect2(WALL_PAD, WALL_PAD, w - WALL_PAD * 2.0, (h * 0.62 - WALL_PAD - 4.0) if big else (h - WALL_PAD * 2.0))
+		var map_center := area.get_center()
+		var cell: Vector2 = BIG_CELL if big else BASE_CELL
+
+		# Offsets rotados (con la cámara) y radio máximo para un encuadre estable
+		var rotated: Dictionary = {}
+		var max_r := 1.0
+		var half_diag: float = 0.5 * sqrt(cell.x * cell.x + cell.y * cell.y)
 		for coord in discovered.keys():
-			var p1 = origin + Vector2((coord.x - min_x) * (cell_w + gap) + cell_w * 0.5, (coord.y - min_y) * (cell_h + gap) + cell_h * 0.5)
+			var d: Vector2i = coord - _cur
+			var ux := float(d.x * (cell.x + GAP))
+			var uy := float(d.y * (cell.y + GAP))
+			rotated[coord] = Vector2(ux * cos_y - uy * sin_y, ux * sin_y + uy * cos_y)
+			max_r = maxf(max_r, sqrt(ux * ux + uy * uy) + half_diag)
+		var fit: float = clampf(minf(area.size.x * 0.5, area.size.y * 0.5) / max_r, 0.5, 1.0)
+		var cw: float = cell.x * fit
+		var ch: float = cell.y * fit
+		var pos: Dictionary = {}
+		for coord in rotated.keys():
+			pos[coord] = map_center + rotated[coord] * fit
+
+		# Conexiones entre salas
+		for coord in discovered.keys():
 			for dv in [Vector2i(1, 0), Vector2i(0, 1)]:
-				var nb = coord + dv
+				var nb: Vector2i = coord + dv
 				if discovered.has(nb):
-					var p2 = origin + Vector2((nb.x - min_x) * (cell_w + gap) + cell_w * 0.5, (nb.y - min_y) * (cell_h + gap) + cell_h * 0.5)
-					draw_line(p1, p2, Color(0.55, 0.45, 0.35, 0.85), 2.0)
+					draw_line(pos[coord], pos[nb], Color(0.55, 0.45, 0.35, 0.85), 2.0)
 
+		# Salas (la actual se mantiene legible aunque el plano se encoja)
 		for coord in discovered.keys():
-			var r = _rooms[coord]
-			var px = origin.x + (coord.x - min_x) * (cell_w + gap)
-			var py = origin.y + (coord.y - min_y) * (cell_h + gap)
-			var rect = Rect2(px, py, cell_w, cell_h)
-
-			var col = Color(0.24, 0.21, 0.28, 0.9)
-			match r["type"]:
-				"start": col = Color(0.32, 0.44, 0.50, 0.95)
-				"treasure": col = Color(0.76, 0.34, 0.94, 0.95)
-				"shrine": col = Color(0.92, 0.72, 0.24, 0.95)
-				"boss": col = Color(0.86, 0.14, 0.22, 0.95)
-				"secret": col = Color(0.35, 0.9, 0.55, 0.95)
-				"combat":
-					col = Color(0.36, 0.34, 0.40, 0.9) if r["cleared"] else Color(0.62, 0.16, 0.22, 0.92)
+			var r: Dictionary = _rooms[coord]
+			var p: Vector2 = pos[coord]
+			var rw := cw
+			var rh := ch
+			if coord == _cur and not big:
+				rw = maxf(cw, 26.0)
+				rh = maxf(ch, 18.0)
+			var rect := Rect2(p - Vector2(rw, rh) * 0.5, Vector2(rw, rh))
+			var col := _room_color(r)
 			if not r["visited"]:
-				col = col.darkened(0.45)
-				col.a = 0.72
+				col = col.darkened(0.45); col.a = 0.72
 			draw_rect(rect, col)
 			if coord == _cur:
-				draw_rect(rect, Color(1.0, 0.92, 0.58, 1.0), false, 2.5)
+				draw_rect(rect, Color(1.0, 0.92, 0.58, 1.0), false, 3.0 if big else 2.5)
 			else:
 				draw_rect(rect, Color(0.06, 0.04, 0.08, 0.9), false, 1.0)
+
+		if big:
+			# Radar dedicado de la sala actual (rotado con la cámara)
+			var radar := Rect2((w - 196.0) * 0.5, area.end.y + 6.0, 196.0, 128.0)
+			draw_rect(radar, Color(0.07, 0.055, 0.085, 0.96))
+			draw_rect(radar, Color(0.62, 0.48, 0.26, 0.9), false, 1.5)
+			draw_line(radar.get_center() - Vector2(radar.size.x * 0.5 - 5.0, 0), radar.get_center() + Vector2(radar.size.x * 0.5 - 5.0, 0), Color(0.5, 0.42, 0.3, 0.18), 1.0)
+			draw_line(radar.get_center() - Vector2(0, radar.size.y * 0.5 - 5.0), radar.get_center() + Vector2(0, radar.size.y * 0.5 - 5.0), Color(0.5, 0.42, 0.3, 0.18), 1.0)
+			_draw_room_radar(radar.get_center(), radar.size * 0.5 - Vector2(5.0, 5.0), 1.45, cos_y, sin_y)
+			_draw_legend()
+		else:
+			var rs := Vector2(maxf(cw, 26.0), maxf(ch, 18.0))
+			_draw_room_radar(pos[_cur], rs * 0.5 - Vector2(1.5, 1.5), 0.78, cos_y, sin_y)
+
+	func _draw_room_radar(center: Vector2, half: Vector2, marker_scale: float, cos_y: float, sin_y: float) -> void:
+		if main == null or not is_instance_valid(main.player):
+			return
+		var p = main.player
+		var half_w: float = maxf(half.x, 3.0)
+		var half_h: float = maxf(half.y, 3.0)
+		var to_screen := func(wx: float, wz: float) -> Vector2:
+			var sx: float = (wx * cos_y - wz * sin_y) * (half_w / Arena.HALF_X)
+			var sy: float = (wx * sin_y + wz * cos_y) * (half_h / Arena.HALF_Z)
+			return center + Vector2(sx, sy)
+		# Enemigos
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e) or not (e is Node3D):
+				continue
+			if e.get("is_dead") == true or e.get("is_dying") == true:
+				continue
+			var ep: Vector2 = to_screen.call(e.global_position.x, e.global_position.z)
+			if ep.distance_to(center) > maxf(half_w, half_h) * 2.4:
+				continue
+			var is_boss: bool = e is BossAngel
+			var rr: float = (3.4 if is_boss else 2.3) * marker_scale
+			draw_circle(ep, rr + 0.9, Color(0.06, 0.0, 0.0, 0.9))
+			draw_circle(ep, rr, Color(1.0, 0.26, 0.28) if is_boss else Color(1.0, 0.36, 0.30))
+		# TNT y jarrones
+		for n in main._obstacle_nodes:
+			if not is_instance_valid(n) or n.is_queued_for_deletion():
+				continue
+			var kind: String = str(n.get_meta("obs_type", ""))
+			if kind == "tnt":
+				var tp: Vector2 = to_screen.call(n.global_position.x, n.global_position.z)
+				var r: float = 2.2 * marker_scale
+				draw_rect(Rect2(tp - Vector2(r + 0.9, r + 0.9), Vector2(r * 2.0 + 1.8, r * 2.0 + 1.8)), Color(0.06, 0.03, 0.0, 0.9))
+				draw_rect(Rect2(tp - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), Color(1.0, 0.56, 0.12))
+			elif kind == "box" and n.has_meta("jar"):
+				var jp: Vector2 = to_screen.call(n.global_position.x, n.global_position.z)
+				draw_circle(jp, 2.4 * marker_scale + 0.8, Color(0.03, 0.07, 0.09, 0.9))
+				draw_circle(jp, 1.8 * marker_scale, Color(0.30, 0.88, 0.95))
+		# Pedestales / reliquias
+		for ped in main._active_pedestals:
+			var pp: Vector2 = to_screen.call(float(ped["pos"].x), float(ped["pos"].z))
+			var dr: float = 2.6 * marker_scale
+			draw_colored_polygon(PackedVector2Array([
+				pp + Vector2(0, -dr - 0.8), pp + Vector2(dr + 0.8, 0), pp + Vector2(0, dr + 0.8), pp + Vector2(-dr - 0.8, 0)]), Color(0.08, 0.05, 0.02, 0.9))
+			draw_colored_polygon(PackedVector2Array([
+				pp + Vector2(0, -dr), pp + Vector2(dr, 0), pp + Vector2(0, dr), pp + Vector2(-dr, 0)]), Color(1.0, 0.86, 0.30))
+		# Jugador: punto + flecha en la dirección en la que va / mira
+		var ppos: Vector2 = to_screen.call(p.global_position.x, p.global_position.z)
+		var heading: Vector2 = _last_heading
+		var vel: Vector3 = p.velocity
+		if Vector2(vel.x, vel.z).length() > 0.6:
+			heading = Vector2(vel.x, vel.z).normalized()
+		elif is_instance_valid(p.visuals):
+			var vy: float = p.visuals.rotation.y
+			heading = Vector2(sin(vy), cos(vy))
+		if heading.length_squared() > 0.0001:
+			_last_heading = heading.normalized()
+		else:
+			heading = _last_heading
+		# Rotar la dirección al mismo espacio de pantalla que el mapa
+		var hdir := Vector2(heading.x * cos_y - heading.y * sin_y, heading.x * sin_y + heading.y * cos_y)
+		if hdir.length_squared() < 0.0001:
+			hdir = Vector2(0.0, 1.0)
+		hdir = hdir.normalized()
+		var side := Vector2(-hdir.y, hdir.x)
+		var pr: float = 3.2 * marker_scale
+		var tip: Vector2 = ppos + hdir * pr * 1.85
+		var bl: Vector2 = ppos - hdir * pr * 0.70 + side * pr * 0.85
+		var br: Vector2 = ppos - hdir * pr * 0.70 - side * pr * 0.85
+		draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(0.10, 0.06, 0.02, 0.95))
+		var tip2: Vector2 = ppos + hdir * pr * 1.45
+		var bl2: Vector2 = ppos - hdir * pr * 0.40 + side * pr * 0.55
+		var br2: Vector2 = ppos - hdir * pr * 0.40 - side * pr * 0.55
+		draw_colored_polygon(PackedVector2Array([tip2, bl2, br2]), Color(1.0, 0.95, 0.66))
+		draw_circle(ppos, pr * 0.52, Color(1.0, 0.98, 0.86))
+		if big:
+			draw_arc(ppos, pr * (2.1 + sin(_pulse * 4.0) * 0.35), 0.0, TAU, 18, Color(1.0, 0.92, 0.58, 0.45), 1.5)
+
+	func _draw_legend() -> void:
+		var font := ThemeDB.fallback_font
+		var y := size.y - 10.0
+		var x := 16.0
+		var txt_col := Color(0.90, 0.86, 0.76)
+		draw_circle(Vector2(x + 4.0, y - 4.0), 4.0, Color(1.0, 0.36, 0.30))
+		draw_string(font, Vector2(x + 12.0, y), "ENEMIGO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt_col)
+		x += 88.0
+		draw_rect(Rect2(x, y - 8.0, 7.0, 7.0), Color(1.0, 0.56, 0.12))
+		draw_string(font, Vector2(x + 11.0, y), "TNT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt_col)
+		x += 48.0
+		draw_circle(Vector2(x + 4.0, y - 4.0), 3.6, Color(0.30, 0.88, 0.95))
+		draw_string(font, Vector2(x + 12.0, y), "JARRÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt_col)
+		x += 70.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x + 4.0, y - 10.0), Vector2(x + 9.0, y - 4.5), Vector2(x + 4.0, y + 1.0), Vector2(x - 1.0, y - 4.5)]), Color(1.0, 0.86, 0.30))
+		draw_string(font, Vector2(x + 12.0, y), "RELIQUIA", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt_col)
+		x += 82.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x + 5.0, y - 11.0), Vector2(x + 10.0, y + 0.5), Vector2(x, y + 0.5)]), Color(1.0, 0.95, 0.66))
+		draw_string(font, Vector2(x + 13.0, y), "TÚ  [M] Cerrar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt_col)
 
 class DefeatSparkleStar extends Node2D:
 	var color: Color; var size: float
@@ -2238,6 +2678,7 @@ func _boot_warmup_and_open() -> void:
 	if SoundManager.play_dungeon_music():
 		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
 	_do_iris_open()
+	_run_ready = true
 
 func _do_iris_open() -> void:
 	set_meta("booted", true)   # avisa a la pantalla de carga que ya puede irse

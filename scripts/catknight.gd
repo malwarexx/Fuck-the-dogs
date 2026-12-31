@@ -19,6 +19,9 @@ var _aim := Vector3.FORWARD
 var _time: float = 0.0
 var _cine: float = -1.0   # tiempo de la animación; -1 = sin animación
 var _origin := Vector3.ZERO   # desde dónde golpea el stand
+var _ghosts: Array = []
+var _ghost_next := 0
+var _root_node: Node3D
 var _blocking := false
 var _parry_window := 0.0
 var _parry_anim := 0.0
@@ -189,74 +192,67 @@ static func build_rig() -> Dictionary:
 # El stand: coloso de obsidiana con cuernos, capa rasgada y mandoble de cristal
 static func build_stand() -> Dictionary:
 	var armor := Color(0.20, 0.21, 0.30)
-	var plate := Color(0.46, 0.50, 0.62)
-	var bone := Color(1.0, 0.76, 0.22)   # oro
+	var plate := Color(0.50, 0.55, 0.68)
+	var gold := Color(1.0, 0.76, 0.22)
+	var gold_hi := Color(1.0, 0.92, 0.55)
+	var steel := Color(0.88, 0.93, 1.0)
 	var crystal := Color(0.45, 0.95, 1.0)
-	var cloth := Color(0.45, 0.06, 0.16)
+	var cloth := Color(0.55, 0.07, 0.18)
 	var root = Node3D.new()
 	var body = Node3D.new()
-	body.scale = Vector3.ONE * 1.12
+	body.scale = Vector3.ONE * 1.1
 	root.add_child(body)
-	_solid(body, Vector3(0.90, 0.46, 0.44), Vector3(0, 1.55, 0), armor)
-	_solid(body, Vector3(0.62, 0.20, 0.10), Vector3(0, 1.64, 0.24), plate)
-	_solid(body, Vector3(0.20, 0.20, 0.06), Vector3(0, 1.52, 0.29), crystal, Vector3(0, 0, 45))
-	_solid(body, Vector3(0.40, 0.28, 0.30), Vector3(0, 1.18, 0), plate)
-	_solid(body, Vector3(0.56, 0.16, 0.40), Vector3(0, 0.98, 0), armor)
-	for i in 3:   # humo espectral en vez de piernas
-		_solid(body, Vector3(0.34 - i * 0.09, 0.20, 0.24 - i * 0.05), Vector3(0, 0.76 - i * 0.22, -i * 0.10), Color(0.34 + i * 0.1, 0.20 + i * 0.18, 0.60 + i * 0.12))
-	# yelmo con cuernos
-	_solid(body, Vector3(0.42, 0.40, 0.40), Vector3(0, 2.04, 0.02), armor)
-	_solid(body, Vector3(0.46, 0.10, 0.44), Vector3(0, 2.22, 0.02), plate)
-	_solid(body, Vector3(0.32, 0.06, 0.02), Vector3(0, 2.07, 0.23), crystal)
-	_solid(body, Vector3(0.06, 0.18, 0.02), Vector3(0, 1.93, 0.23), crystal)
+	# torso delgado con cintura estrecha
+	_solid(body, Vector3(0.48, 0.34, 0.28), Vector3(0, 1.57, 0), plate)
+	_solid(body, Vector3(0.52, 0.05, 0.31), Vector3(0, 1.74, 0), gold)
+	_solid(body, Vector3(0.11, 0.11, 0.05), Vector3(0, 1.58, 0.16), crystal, Vector3(0, 0, 45))
+	_solid(body, Vector3(0.20, 0.26, 0.18), Vector3(0, 1.27, 0), armor)
+	_solid(body, Vector3(0.34, 0.09, 0.26), Vector3(0, 1.11, 0), gold)
 	for side in [-1.0, 1.0]:
-		_solid(body, Vector3(0.34, 0.13, 0.13), Vector3(side * 0.34, 2.24, 0), bone, Vector3(0, 0, side * 24))
-		_solid(body, Vector3(0.10, 0.36, 0.10), Vector3(side * 0.52, 2.45, 0), bone, Vector3(0, 0, -side * 10))
-		# hombreras enormes con cristales
-		_solid(body, Vector3(0.52, 0.34, 0.54), Vector3(side * 0.66, 1.76, 0), plate, Vector3(0, 0, -side * 14))
-		_solid(body, Vector3(0.56, 0.08, 0.58), Vector3(side * 0.67, 1.60, 0), bone, Vector3(0, 0, -side * 14))
-		_solid(body, Vector3(0.13, 0.36, 0.13), Vector3(side * 0.74, 2.02, 0), crystal, Vector3(0, 45, -side * 22))
-	# capa rasgada
-	_solid(body, Vector3(1.00, 0.70, 0.06), Vector3(0, 1.38, -0.30), cloth, Vector3(10, 0, 0))
-	for i in 5:
-		_solid(body, Vector3(0.17, 0.36 + (i % 2) * 0.28, 0.05), Vector3((i - 2) * 0.21, 0.88 - (i % 2) * 0.14, -0.40), cloth, Vector3(14, 0, (i - 2) * 4))
+		_solid(body, Vector3(0.14, 0.26, 0.05), Vector3(side * 0.13, 0.96, 0.10), plate, Vector3(-8, 0, side * 14))
+		# hombreras pequeñas y puntiagudas
+		_solid(body, Vector3(0.24, 0.13, 0.28), Vector3(side * 0.36, 1.75, 0), plate, Vector3(0, 0, -side * 20))
+		_solid(body, Vector3(0.26, 0.04, 0.30), Vector3(side * 0.37, 1.67, 0), gold, Vector3(0, 0, -side * 20))
+		_solid(body, Vector3(0.06, 0.20, 0.06), Vector3(side * 0.45, 1.88, 0), gold_hi, Vector3(0, 0, -side * 35))
+		# cuernos finos
+		_solid(body, Vector3(0.20, 0.06, 0.06), Vector3(side * 0.20, 2.17, 0), gold, Vector3(0, 0, side * 35))
+		_solid(body, Vector3(0.045, 0.27, 0.045), Vector3(side * 0.30, 2.34, 0), gold_hi, Vector3(0, 0, -side * 8))
+	for i in 4:   # estela espectral fina
+		_solid(body, Vector3(0.19 - i * 0.04, 0.17, 0.15 - i * 0.03), Vector3(0, 0.92 - i * 0.19, -i * 0.08), Color(0.32 + i * 0.09, 0.20 + i * 0.17, 0.62 + i * 0.11))
+	_solid(body, Vector3(0.27, 0.30, 0.27), Vector3(0, 2.02, 0.01), armor)
+	_solid(body, Vector3(0.30, 0.06, 0.30), Vector3(0, 2.17, 0.01), plate)
+	_solid(body, Vector3(0.21, 0.045, 0.02), Vector3(0, 2.04, 0.16), crystal)
+	_solid(body, Vector3(0.035, 0.12, 0.02), Vector3(0, 1.94, 0.16), crystal)
+	_solid(body, Vector3(0.05, 0.22, 0.14), Vector3(0, 2.29, -0.05), cloth)
+	# capa estrecha
+	_solid(body, Vector3(0.50, 0.52, 0.04), Vector3(0, 1.46, -0.21), cloth, Vector3(10, 0, 0))
+	for i in 3:
+		_solid(body, Vector3(0.14, 0.38 + (i % 2) * 0.24, 0.035), Vector3((i - 1) * 0.17, 1.02 - (i % 2) * 0.12, -0.30), cloth, Vector3(14, 0, (i - 1) * 5))
 	# brazo libre
-	_solid(body, Vector3(0.18, 0.50, 0.20), Vector3(-0.66, 1.34, 0.04), armor, Vector3(-18, 0, -8))
-	_solid(body, Vector3(0.28, 0.28, 0.30), Vector3(-0.71, 1.02, 0.16), plate)
-	var gold_hi := Color(1.0, 0.92, 0.55)
-	var shine := Color(0.90, 0.95, 1.0)
-	_solid(body, Vector3(0.94, 0.07, 0.48), Vector3(0, 1.80, 0), bone)
-	_solid(body, Vector3(0.60, 0.06, 0.44), Vector3(0, 0.98, 0), bone)
-	_solid(body, Vector3(0.14, 0.14, 0.05), Vector3(0, 0.98, 0.23), gold_hi, Vector3(0, 0, 45))
-	_solid(body, Vector3(0.07, 0.24, 0.02), Vector3(0, 2.34, 0.23), gold_hi)
-	_solid(body, Vector3(0.05, 0.30, 0.02), Vector3(-0.30, 1.54, 0.23), shine, Vector3(0, 0, -30))
-	_solid(body, Vector3(0.32, 0.08, 0.34), Vector3(-0.71, 1.20, 0.12), bone, Vector3(-18, 0, -8))
-	for side in [-1.0, 1.0]:
-		_solid(body, Vector3(0.54, 0.06, 0.56), Vector3(side * 0.62, 1.93, 0), bone, Vector3(0, 0, -side * 14))
-		_solid(body, Vector3(0.30, 0.04, 0.02), Vector3(side * 0.66, 1.80, 0.28), shine, Vector3(0, 0, -side * 14))
+	_solid(body, Vector3(0.10, 0.34, 0.11), Vector3(-0.40, 1.46, 0.02), armor, Vector3(-14, 0, -10))
+	_solid(body, Vector3(0.13, 0.28, 0.14), Vector3(-0.45, 1.18, 0.12), plate, Vector3(-30, 0, -6))
+	_solid(body, Vector3(0.16, 0.06, 0.17), Vector3(-0.45, 1.28, 0.08), gold, Vector3(-30, 0, -6))
 	_merge(body)
 	var shards = Node3D.new()
-	shards.position = Vector3(0, 1.5, 0)
+	shards.position = Vector3(0, 1.45, 0)
 	body.add_child(shards)
 	for i in 4:
 		var ang := i * TAU / 4.0 + 0.4
-		_solid(shards, Vector3(0.09, 0.28, 0.09), Vector3(cos(ang) * 1.15, (i % 2) * 0.3 - 0.15, sin(ang) * 0.8), crystal, Vector3(0, 45, 20))
+		_solid(shards, Vector3(0.05, 0.19, 0.05), Vector3(cos(ang) * 0.82, (i % 2) * 0.3 - 0.15, sin(ang) * 0.6), crystal, Vector3(0, 45, 20))
 	_merge(shards)
 	var arm = Node3D.new()
-	arm.position = Vector3(0.66, 1.52, 0)
+	arm.position = Vector3(0.44, 1.55, 0)
 	body.add_child(arm)
-	_solid(arm, Vector3(0.20, 0.20, 0.46), Vector3(0, 0, 0.20), armor)
-	_solid(arm, Vector3(0.28, 0.28, 0.24), Vector3(0, 0, 0.48), plate)
-	var steel := Color(0.88, 0.93, 1.0)
-	var gold := Color(1.0, 0.76, 0.22)
-	# cazoleta dorada, guardamano y hoja fina
-	_solid(arm, Vector3(0.40, 0.40, 0.07), Vector3(0, 0, 0.66), gold)
-	_solid(arm, Vector3(0.28, 0.28, 0.08), Vector3(0, 0, 0.72), Color(1.0, 0.92, 0.55))
-	_solid(arm, Vector3(0.05, 0.05, 0.34), Vector3(0, -0.20, 0.52), gold)
-	_solid(arm, Vector3(0.78, 0.05, 0.05), Vector3(0, 0, 0.62), gold)
-	_solid(arm, Vector3(0.055, 0.075, 1.75), Vector3(0, 0, 1.62), steel)
-	_solid(arm, Vector3(0.02, 0.09, 1.55), Vector3(0, 0, 1.52), crystal)
-	_solid(arm, Vector3(0.035, 0.04, 0.22), Vector3(0, 0, 2.59), Color.WHITE)
+	_solid(arm, Vector3(0.11, 0.11, 0.42), Vector3(0, 0, 0.20), armor)
+	_solid(arm, Vector3(0.15, 0.15, 0.22), Vector3(0, 0, 0.48), plate)
+	_solid(arm, Vector3(0.18, 0.18, 0.05), Vector3(0, 0, 0.39), gold)
+	_solid(arm, Vector3(0.30, 0.30, 0.05), Vector3(0, 0, 0.64), gold)
+	_solid(arm, Vector3(0.20, 0.20, 0.07), Vector3(0, 0, 0.69), gold_hi)
+	_solid(arm, Vector3(0.04, 0.04, 0.28), Vector3(0, -0.15, 0.52), gold)
+	_solid(arm, Vector3(0.56, 0.035, 0.035), Vector3(0, 0, 0.61), gold)
+	_solid(arm, Vector3(0.04, 0.055, 1.80), Vector3(0, 0, 1.62), steel)
+	_solid(arm, Vector3(0.015, 0.07, 1.60), Vector3(0, 0, 1.52), crystal)
+	_solid(arm, Vector3(0.025, 0.03, 0.22), Vector3(0, 0, 2.62), Color.WHITE)
 	_merge(arm)
 	return {"root": root, "body": body, "arm": arm, "shards": shards}
 
@@ -266,6 +262,7 @@ func _ready() -> void:
 	_body = parts["body"]
 	_arm = parts["arm"]
 	_shards = parts["shards"]
+	_root_node = parts["root"]
 	add_child(parts["root"])
 	_prewarm()
 	global_position = player.global_position
@@ -312,13 +309,17 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 func _stab(damage: int, offset: float) -> void:
 	_busy = 0.22
 	var side := Vector3(_aim.z, 0, -_aim.x)
+	var before := global_position
 	var seeking := _origin.distance_to(player.global_position) > 0.1
-	global_position = (_origin if seeking else player.global_position + _aim * 1.7) + side * (offset - 0.44)
+	global_position = (_origin if seeking else player.global_position + _aim * 1.7) + side * (offset - 0.48)
 	rotation.y = atan2(_aim.x, _aim.z)
 	_arm.rotation = Vector3.ZERO
 	_arm.position.z = -0.45
 	create_tween().tween_property(_arm, "position:z", 0.75, 0.07).set_ease(Tween.EASE_OUT)
 	_thrust_fx(_origin + side * offset + _aim * 0.6)
+	_blur_fx(_origin + side * offset + _aim * 0.3)
+	_ghost(before.lerp(global_position, 0.55), 0.45)
+	_ghost(global_position - _aim * 0.55, 0.3)
 	_hit(7.5 if player.perks.has("knight_lance") else 6.0, 0.6, 1.2, damage)
 	SoundManager.play_hit()
 
@@ -331,6 +332,10 @@ func _sweep(damage: int) -> void:
 	_arm.rotation.y = 1.7
 	create_tween().tween_property(_arm, "rotation:y", -1.7, 0.16).set_trans(Tween.TRANS_QUAD)
 	_sweep_arc(Color(0.80, 0.93, 1.0))
+	for i in 2:   # el stand deja su rastro al barrer
+		_arm.rotation.y = 0.9 - i * 1.1
+		_ghost(global_position, 0.35)
+	_arm.rotation.y = 1.7
 	_hit(6.6 if player.perks.has("knight_lance") else 5.4, -0.15, 10.0, damage)
 	SoundManager.play_laser()
 
@@ -506,7 +511,73 @@ func _end(holder: Node3D, tw: Tween) -> void:
 	holder.set_meta("tween", tw)
 	tw.tween_callback(holder.hide)
 
+# Siluetas translúcidas que quedan atrás al moverse (se crean una sola vez)
+func _make_ghosts() -> void:
+	for i in 4:
+		var parts := build_stand()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(0.30, 0.60, 1.0, 0.0)
+		for mi in parts["root"].find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = mat
+		var holder := Node3D.new()
+		holder.top_level = true
+		holder.visible = false
+		holder.add_child(parts["root"])
+		add_child(holder)
+		_ghosts.append({"node": holder, "arm": parts["arm"], "mat": mat, "tween": null})
+
+func _ghost(at: Vector3, alpha: float) -> void:
+	var g: Dictionary = _ghosts[_ghost_next]
+	_ghost_next = (_ghost_next + 1) % _ghosts.size()
+	if g.tween != null:
+		g.tween.kill()
+	g.node.global_position = at
+	g.node.rotation.y = rotation.y
+	g.arm.position = _arm.position
+	g.arm.rotation = _arm.rotation
+	g.node.visible = true
+	g.mat.albedo_color.a = alpha
+	var tw := create_tween()
+	tw.tween_property(g.mat, "albedo_color:a", 0.0, 0.2)
+	tw.tween_callback(g.node.hide)
+	g.tween = tw
+
+# Estela difuminada a lo largo de la estocada
+func _blur_fx(from: Vector3) -> void:
+	for i in 2:
+		var holder := _fx("blur")
+		var side := Vector3(_aim.z, 0, -_aim.x) * randf_range(-0.25, 0.25)
+		holder.global_position = from + side + Vector3(0, 0.9 + i * 0.18, 0)
+		holder.rotation.y = atan2(_aim.x, _aim.z) - PI / 2.0
+		holder.scale = Vector3(0.4, 1.0, 1.0 - i * 0.45)
+		var mat: StandardMaterial3D = holder.get_child(0).material_override
+		mat.albedo_color = Color(0.45, 0.75, 1.0, 0.8) if i == 0 else Color(1, 1, 1, 0.9)
+		var tw := holder.create_tween()
+		tw.tween_property(holder, "scale:x", 1.35, 0.14).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.2)
+		_end(holder, tw)
+
+static func _soft_tex() -> ImageTexture:
+	var img := Image.create_empty(64, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 64:
+			var across := 1.0 - absf(y - 7.5) / 8.0
+			var along := smoothstep(0.0, 0.75, x / 63.0) * (1.0 - smoothstep(0.88, 1.0, x / 63.0))
+			img.set_pixel(x, y, Color(1, 1, 1, across * across * along))
+	return ImageTexture.create_from_image(img)
+
 func _prewarm() -> void:
+	_make_ghosts()
+	_make_pool("blur", 8, _soft_tex(), Vector2(5.6, 1.1))
+	for holder in _pool["blur"].nodes:
+		var q: MeshInstance3D = holder.get_child(0)
+		q.rotation_degrees.x = -90.0
+		q.position.x = 2.8
+		q.material_override.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		q.material_override.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	if _sweep_tex == null:
 		_sweep_tex = player._dia_make_sweep_texture()
 	_make_pix()
@@ -587,7 +658,7 @@ func _start_cinematic() -> void:
 	get_tree().paused = true
 	var cat: Vector3 = player.global_position
 	_cam_from = cam.global_transform
-	_cam_to = Transform3D(Basis(), cat + Vector3(0.5, 0.85, 4.0)).looking_at(cat + Vector3(0.15, 1.35, 0), Vector3.UP)
+	_cam_to = Transform3D(Basis(), cat + Vector3(0.5, 0.85, 4.0).rotated(Vector3.UP, player.cam_yaw)).looking_at(cat + Vector3(0.15, 1.35, 0).rotated(Vector3.UP, player.cam_yaw), Vector3.UP)
 	_old_yaw = player.visuals.rotation.y
 	_set_bars(true)
 	# ocultar el HUD mientras dura la animación
@@ -607,8 +678,8 @@ func _process_cinematic(delta: float) -> void:
 	_pose_kitten(smoothstep(0.1, 0.4, t))
 	# el stand se alza detrás del gatito
 	var rise := smoothstep(0.45, 0.9, t)
-	global_position = player.global_position + Vector3(0.95, -1.6 + rise * 1.9, -1.3)
-	rotation.y = -0.25
+	global_position = player.global_position + Vector3(0.95, -1.6 + rise * 1.9, -1.3).rotated(Vector3.UP, player.cam_yaw)
+	rotation.y = player.cam_yaw - 0.25
 	visible = t > 0.45
 	_shards.rotation.y += delta * 4.0
 	_arm.rotation = Vector3(-0.9, 0, 0).lerp(Vector3(-0.15, -0.4, 0), rise)
@@ -624,7 +695,7 @@ func _process_cinematic(delta: float) -> void:
 # Pose: de lado, mentón abajo, mano en la cadera y la patita señalando a la cámara
 func _pose_kitten(w: float) -> void:
 	var rig: Dictionary = player._cat_rig
-	player.visuals.rotation.y = lerp_angle(_old_yaw, -0.45, w)
+	player.visuals.rotation.y = lerp_angle(_old_yaw, player.cam_yaw - 0.45, w)
 	rig["body"].rotation = Vector3(-0.06, 0, 0.10) * w
 	rig["neck"].rotation = Vector3(0.16, 0.40, -0.14) * w
 	rig["arm_r"].rotation = Vector3(-1.38, 0.95, 0.0) * w
@@ -703,7 +774,7 @@ func _animate_kitten() -> void:
 # Letras "go" de JoJo dibujadas en pixel art (sin depender de la fuente)
 func _menacing() -> void:
 	var holder := _fx("go")
-	var at: Vector3 = player.global_position + Vector3([-1.0, 1.0].pick_random() * randf_range(0.8, 1.8), randf_range(0.9, 2.2), randf_range(-0.6, 0.4))
+	var at: Vector3 = player.global_position + Vector3([-1.0, 1.0].pick_random() * randf_range(0.8, 1.8), randf_range(0.9, 2.2), randf_range(-0.6, 0.4)).rotated(Vector3.UP, player.cam_yaw)
 	holder.global_position = at
 	holder.scale = Vector3.ONE * randf_range(0.6, 0.95) * (0.55 if _cine >= 0.0 else 1.0)
 	var mat: StandardMaterial3D = holder.get_child(0).material_override

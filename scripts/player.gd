@@ -382,10 +382,32 @@ const DIA_BLOCK_PUSHBACK: float = 2.5 # cuÃƒÆ’Ã†â€™Ãƒâ€ Ã¢�
 @export var shoot_cooldown: float = 0.36
 @export var max_hp: int = 10
 @export var camera_zoom: float = 1.0
+var cam_yaw := 0.0
+var _mouse_look: CanvasLayer = null
+
+func cam_offset() -> Vector3:
+	return (_cam_base_offset / camera_zoom).rotated(Vector3.UP, cam_yaw)
 
 @export var dash_speed: float = 25.0
 @export var dash_duration: float = 0.18
 @export var dash_cooldown: float = 0.65
+
+# Dash personalizado por personaje: velocidad, duración, recarga, color, estela y forma.
+const DASH_PROFILES := {
+	"cat": {"speed": 25.0, "duration": 0.18, "cooldown": 0.65, "ghost": 0.030, "color": Color(1.0, 0.74, 0.24, 0.50), "streak": 1.9, "shape": 0},
+	"pelu": {"speed": 21.5, "duration": 0.25, "cooldown": 0.72, "ghost": 0.040, "color": Color(1.0, 0.62, 0.82, 0.46), "streak": 1.5, "shape": 1},
+	"negro": {"speed": 29.5, "duration": 0.17, "cooldown": 0.62, "ghost": 0.024, "color": Color(0.42, 0.24, 0.68, 0.52), "streak": 2.4, "shape": 2},
+	"diamond": {"speed": 25.0, "duration": 0.18, "cooldown": 0.65, "ghost": 0.040, "color": Color(0.42, 0.95, 0.58, 0.46), "streak": 1.4, "shape": 3},
+	"mago": {"speed": 34.0, "duration": 0.11, "cooldown": 0.52, "ghost": 0.016, "color": Color(0.42, 0.66, 1.0, 0.52), "streak": 2.8, "shape": 4},
+	"catknight": {"speed": 27.0, "duration": 0.20, "cooldown": 0.68, "ghost": 0.026, "color": Color(0.84, 0.88, 1.0, 0.50), "streak": 2.6, "shape": 5},
+}
+var _dash_ghost_interval: float = 0.035
+var _dash_streak: float = 2.0
+var _dash_ghost_color: Color = Color(0.0, 0.94, 1.0, 0.48)
+var _dash_shape: int = 0
+var _base_dash_cooldown: float = 0.65
+var _dash_cd_mult: float = 1.0
+var _energy_charge_bank: float = 0.0
 
 var character_id: String = "cat"
 var current_hp: int = 10
@@ -454,6 +476,8 @@ var _ghost_timer: float = 0.0
 # EstadÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­sticas modificables por las 12 reliquias
 var bullet_damage: int = 2
 var perks: Dictionary = {}       # mejoras propias de cada personaje
+var perk_speed_t := 0.0
+var perk_rage_t := 0.0
 var bombs: int = 0
 var holding_bomb: bool = false
 
@@ -483,8 +507,8 @@ func heal(v: int) -> void:
 func _perk_battery() -> void:
 	var total := pelu_charge + negro_hakai_charge
 	if total > _perk_charge and randf() < 0.4:
-		if perks.has("pelu_nap"): pelu_charge = mini(PELU_CHARGE_MAX, pelu_charge + 1)
-		if perks.has("negro_battery"): negro_hakai_charge = mini(NEGRO_HAKAI_CHARGE_MAX, negro_hakai_charge + 1)
+		if perks.has("pelu_nap"): pelu_charge = mini(PELU_CHARGE_MAX, pelu_charge + energy_charge_gain(1))
+		if perks.has("negro_battery"): negro_hakai_charge = mini(NEGRO_HAKAI_CHARGE_MAX, negro_hakai_charge + energy_charge_gain(1))
 	_perk_charge = pelu_charge + negro_hakai_charge
 
 func dia_ult_need() -> int:
@@ -578,7 +602,7 @@ var _dia_apple_node: Sprite3D = null
 
 func dia_add_hit() -> void:
 	if dia_apples == 0:
-		dia_hits = mini(dia_ult_need(), dia_hits + 1)
+		dia_hits = mini(dia_ult_need(), dia_hits + energy_charge_gain(1))
 
 func dia_ult_reserved() -> bool:
 	return dia_apples > 0 or dia_hits >= dia_ult_need()
@@ -720,6 +744,7 @@ var _bullets_node: Node3D = null
 var _aim_world: Vector3 = Vector3(0, 0.78, -5)
 static var _ghost_mesh: CylinderMesh = null
 static var _ghost_mat: StandardMaterial3D = null
+static var _ghost_style_cache: Dictionary = {}
 static var _invuln_ov_mat: StandardMaterial3D = null
 static var _hitbox_mesh: SphereMesh = null
 static var _hitbox_mat: StandardMaterial3D = null
@@ -732,12 +757,59 @@ static var _cape_damp: Array[float] = [9.5, 8.0, 6.8]
 var _cape_segs: Array[Node3D] = []
 var _visuals_meshes: Array[MeshInstance3D] = []  # cacheado para el brillo de invuln
 
+func _apply_character_dash() -> void:
+	var prof: Dictionary = DASH_PROFILES.get(character_id, DASH_PROFILES["cat"])
+	dash_speed = float(prof["speed"])
+	dash_duration = float(prof["duration"])
+	_base_dash_cooldown = float(prof["cooldown"])
+	_dash_cd_mult = 1.0
+	_dash_ghost_interval = float(prof["ghost"])
+	_dash_streak = float(prof["streak"])
+	_dash_ghost_color = prof["color"]
+	_dash_shape = int(prof["shape"])
+	_refresh_dash_stats()
+
+func _refresh_dash_stats() -> void:
+	var energy := int(Progression.get_data(character_id).get("energy", 0))
+	var energy_mult: float = maxf(0.60, 1.0 - 0.04 * float(energy))
+	dash_cooldown = maxf(0.18, _base_dash_cooldown * _dash_cd_mult * energy_mult)
+
+func _apply_progression_stats() -> void:
+	var stats: Dictionary = Progression.get_data(character_id)
+	max_hp += int(stats.get("res", 0))
+
+# Bonus de energía: +8% de carga de especial (con acumulador para no perder fracciones)
+func energy_charge_gain(amount: int) -> int:
+	if amount <= 0:
+		return amount
+	var energy := int(Progression.get_data(character_id).get("energy", 0))
+	if energy <= 0:
+		return amount
+	var bonus: float = float(amount) * 0.08 * float(energy) + _energy_charge_bank
+	var whole := int(floor(bonus))
+	_energy_charge_bank = bonus - float(whole)
+	return amount + whole
+
+# Subida de nivel: aplica al instante la estadística elegida por el jugador.
+func on_stat_chosen(kind: String) -> void:
+	match kind:
+		"res":
+			max_hp += 1
+			hp_exact = minf(float(max_hp), hp_exact + 1.0)
+			current_hp = int(floor(hp_exact))
+			hp_changed.emit(current_hp, max_hp)
+			hp_precise_changed.emit(hp_exact, max_hp)
+		"energy":
+			_refresh_dash_stats()
+
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
 
 	character_id = selected_character if CHARACTERS.has(selected_character) else "cat"
+	_apply_character_dash()
+	_apply_progression_stats()
 	if not bullet_scene:
 		bullet_scene = DEFAULT_BULLET_SCENE
 	current_hp = max_hp
@@ -812,11 +884,15 @@ func _ready() -> void:
 	hitbox_core.visible = false
 	add_child(hitbox_core)
 
+	_mouse_look = preload("res://scripts/mouse_look.gd").new()
+	_mouse_look.player = self
+	add_child(_mouse_look)
+
 	if camera:
 		camera.top_level = true
 		camera.fov = 42.0
 		camera.far = 170.0
-		camera.global_position = global_position + _cam_base_offset / camera_zoom
+		camera.global_position = global_position + cam_offset()
 		camera.look_at(global_position + Vector3(0, 0.6, 0), Vector3.UP)
 
 func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
@@ -976,9 +1052,11 @@ func _get_mouse_ground_pos() -> Vector3:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(camera) and not is_cinematic_frozen:
-		var target_cam = global_position + (_cam_base_offset / camera_zoom)
-		camera.global_position = camera.global_position.lerp(target_cam, minf(1.0, delta * 9.0))
-		camera.look_at(camera.global_position - (_cam_base_offset / camera_zoom) + Vector3(0, 0.55, 0), Vector3.UP)
+		var off := cam_offset()
+		# al girar libre la cámara sigue sin retraso
+		var follow := 1.0 if _mouse_look != null and _mouse_look.locked else minf(1.0, delta * 9.0)
+		camera.global_position = camera.global_position.lerp(global_position + off, follow)
+		camera.look_at(camera.global_position - off + Vector3(0, 0.55, 0), Vector3.UP)
 
 	# FÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­sica de capa corre siempre (incluso en cinemÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡tica para que ondee!)
 	_update_cape_physics(delta)
@@ -989,8 +1067,12 @@ func _process(delta: float) -> void:
 	if is_cinematic_frozen or current_hp <= 0:
 		return
 
-	_aim_world = _get_mouse_ground_pos()
+	if _mouse_look != null and _mouse_look.locked:
+		_aim_world = global_position + Vector3(0, 0, -6).rotated(Vector3.UP, cam_yaw)
+	else:
+		_aim_world = _get_mouse_ground_pos()
 	mage_force_time = maxf(0.0, mage_force_time - delta)
+	preload("res://scripts/perks.gd").tick(self, delta)
 	var to_mouse = _aim_world - global_position
 	to_mouse.y = 0.0
 	if to_mouse.length_squared() > 0.01:
@@ -1432,6 +1514,11 @@ func _dia_start_jump() -> void:
 		_dia_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_dia_shadow)
 	_dia_shadow.visible = true
+	var jump_dir := Vector3(velocity.x, 0.0, velocity.z)
+	if jump_dir.length_squared() > 0.25:
+		dash_direction = jump_dir.normalized()
+	_ghost_timer = 0.0
+	_spawn_dash_ghost()
 
 func _dia_process_jump(delta: float) -> void:
 	_dia_dodge_cd = maxf(0.0, _dia_dodge_cd - delta)
@@ -1452,6 +1539,8 @@ func _dia_process_jump(delta: float) -> void:
 			visuals.position.y = 0.0
 			_dia_shadow.visible = false
 			return
+		if _dia_jump_phase == "rise" and _dia_y <= _dia_prev_y:
+			_spawn_dash_ghost()
 		_dia_jump_phase = "rise" if _dia_y > _dia_prev_y else "fall"
 	visuals.position.y = maxf(0.0, lerpf(_dia_prev_y, _dia_y, _dia_acc / DIA_TICK)) * DIA_BLOCK
 	_dia_shadow.scale = Vector3.ONE * (1.0 - visuals.position.y * 0.2)
@@ -1785,7 +1874,7 @@ func _physics_process(delta: float) -> void:
 		dash_timer -= delta
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
-			_ghost_timer = 0.035
+			_ghost_timer = _dash_ghost_interval
 			_spawn_dash_ghost()
 		velocity = dash_direction * dash_speed
 		move_and_slide()
@@ -1801,10 +1890,13 @@ func _physics_process(delta: float) -> void:
 	if Controls.is_move_down():  input_dir.z += 1.0
 	if Controls.is_move_left():  input_dir.x -= 1.0
 	if Controls.is_move_right(): input_dir.x += 1.0
+	input_dir = input_dir.rotated(Vector3.UP, cam_yaw)
 
 	var target_speed = focus_speed if is_focus_mode else base_speed
 	if character_id == "diamond" and _dia_blocking:
 		target_speed *= 0.4
+	if perk_speed_t > 0.0:
+		target_speed *= 1.3
 	var target_vel = input_dir.normalized() * target_speed if input_dir != Vector3.ZERO else Vector3.ZERO
 	var accel = 180.0 if input_dir != Vector3.ZERO else 140.0
 	if character_id == "diamond":
@@ -1819,6 +1911,7 @@ func _physics_process(delta: float) -> void:
 		_dia_hurt_kb = _dia_hurt_kb.move_toward(Vector3.ZERO, DIA_HURT_KB_DECAY * delta)
 
 func _start_dash() -> void:
+	preload("res://scripts/perks.gd").dashed(self)
 	# Diamond: salto visual en vez de dash
 	if character_id == "diamond":
 		_dia_start_jump()
@@ -1829,6 +1922,7 @@ func _start_dash() -> void:
 	if Controls.is_move_down():  dir.z += 1.0
 	if Controls.is_move_left():  dir.x -= 1.0
 	if Controls.is_move_right(): dir.x += 1.0
+	dir = dir.rotated(Vector3.UP, cam_yaw)
 
 	if dir != Vector3.ZERO: dash_direction = dir.normalized()
 	elif velocity.length() > 0.5: dash_direction = Vector3(velocity.x, 0.0, velocity.z).normalized()
@@ -1836,6 +1930,14 @@ func _start_dash() -> void:
 		var m = _aim_world - global_position; m.y = 0.0
 		dash_direction = m.normalized() if m.length_squared() > 0.01 else Vector3.FORWARD
 
+	# Ajuste fino del dash según personaje (además de velocidad/duración/recarga)
+	if character_id == "mago":
+		# Parpadeo: pequeño desplazamiento instantáneo y estela amplia
+		_spawn_dash_ghost_at(global_position + dash_direction * dash_speed * dash_duration * 0.55)
+		_ghost_timer = _dash_ghost_interval * 0.6
+	elif character_id == "catknight":
+		# Embestida: estela extra al inicio
+		_spawn_dash_ghost_at(global_position - dash_direction * 0.35)
 	is_dashing = true
 	dash_timer = dash_duration
 	dash_cooldown_timer = dash_cooldown
@@ -1851,7 +1953,7 @@ func _start_dash() -> void:
 		_cape_xv[1] += 10.0
 		_cape_xv[2] += 7.0
 	else:
-		visuals.scale = Vector3(0.85, 0.78, 1.32)
+		visuals.scale = Vector3(0.92, 0.80, 1.22) if character_id == "pelu" else Vector3(0.85, 0.78, 1.32)
 		# Impulso extra hacia atrÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡s en la capa!
 		_cape_xv[0] += 8.0
 		_cape_xv[1] += 5.5
@@ -1867,20 +1969,67 @@ func _start_dash() -> void:
 			b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
 			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, max(1, bullet_damage), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
 
+func _ghost_style() -> Dictionary:
+	if _ghost_style_cache.has(character_id):
+		return _ghost_style_cache[character_id]
+	var mesh: Mesh
+	match _dash_shape:
+		1:
+			var sm := SphereMesh.new(); sm.radius = 0.46; sm.height = 0.95; sm.radial_segments = 7; sm.rings = 4; mesh = sm
+		2:
+			var cm := CylinderMesh.new(); cm.top_radius = 0.18; cm.bottom_radius = 0.36; cm.height = 1.05; cm.radial_segments = 6; mesh = cm
+		3:
+			var bm := BoxMesh.new(); bm.size = Vector3(0.62, 1.05, 0.62); mesh = bm
+		4:
+			var cm2 := CylinderMesh.new(); cm2.top_radius = 0.30; cm2.bottom_radius = 0.16; cm2.height = 1.35; cm2.radial_segments = 5; mesh = cm2
+		5:
+			var pm := PrismMesh.new(); pm.size = Vector3(0.7, 1.15, 0.55); mesh = pm
+		_:
+			var cm3 := CylinderMesh.new(); cm3.top_radius = 0.25; cm3.bottom_radius = 0.42; cm3.height = 1.25; cm3.radial_segments = 5; mesh = cm3
+	var mat := PS2Materials.make_unshaded(_dash_ghost_color, true)
+	var streak_mat := PS2Materials.make_unshaded(Color(_dash_ghost_color.r, _dash_ghost_color.g, _dash_ghost_color.b, _dash_ghost_color.a * 0.55), true)
+	var streak_mesh := BoxMesh.new()
+	streak_mesh.size = Vector3(0.26, 0.50, 1.0)
+	var style := {"mesh": mesh, "mat": mat, "streak_mesh": streak_mesh, "streak_mat": streak_mat}
+	_ghost_style_cache[character_id] = style
+	return style
+
 func _spawn_dash_ghost() -> void:
+	_spawn_dash_ghost_at(global_position)
+
+func _spawn_dash_ghost_at(world_pos: Vector3) -> void:
 	var parent = _bullets_node if is_instance_valid(_bullets_node) else get_parent()
 	if not is_instance_valid(parent): return
-	if _ghost_mesh == null:
-		_ghost_mesh = CylinderMesh.new(); _ghost_mesh.top_radius = 0.25; _ghost_mesh.bottom_radius = 0.42; _ghost_mesh.height = 1.25; _ghost_mesh.radial_segments = 5
-	if _ghost_mat == null:
-		_ghost_mat = PS2Materials.make_unshaded(Color(0.0, 0.94, 1.0, 0.48), true)
+	var style: Dictionary = _ghost_style()
 	var ghost = MeshInstance3D.new()
-	ghost.mesh = _ghost_mesh; ghost.material_override = _ghost_mat; ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.mesh = style["mesh"]; ghost.material_override = style["mat"]; ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ghost)
-	ghost.global_position = global_position + Vector3(0, 0.65, 0)
+	ghost.global_position = world_pos + Vector3(0, 0.65, 0)
+	if dash_direction.length_squared() > 0.001:
+		ghost.rotation.y = atan2(dash_direction.x, dash_direction.z)
+	if character_id == "pelu":
+		ghost.scale = Vector3(1.35, 1.0, 1.35)
+	elif character_id == "negro":
+		ghost.scale = Vector3(1.0, 0.62, 1.0)
 	var tw = ghost.create_tween()
 	tw.tween_property(ghost, "scale", Vector3(1.25, 0.05, 1.25), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(ghost, "position:y", 0.2, 0.18)
 	tw.tween_callback(ghost.queue_free)
+	# Estela alargada (motion blur) en la dirección del movimiento
+	if _dash_streak > 0.1 and dash_direction.length_squared() > 0.01:
+		var streak = MeshInstance3D.new()
+		streak.mesh = style["streak_mesh"]; streak.material_override = style["streak_mat"]; streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(streak)
+		var dir: Vector3 = dash_direction.normalized()
+		var start_pos: Vector3 = world_pos + Vector3(0, 0.68, 0) + dir * 0.25
+		streak.global_position = start_pos
+		streak.look_at(start_pos + dir, Vector3.UP)
+		streak.scale = Vector3(1.0, 1.0, _dash_streak)
+		var tw2 = streak.create_tween()
+		tw2.set_parallel(true)
+		tw2.tween_property(streak, "scale", Vector3(0.1, 0.05, _dash_streak * 1.35), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw2.tween_property(streak, "global_position", start_pos - dir * 0.45, 0.16)
+		tw2.chain().tween_callback(streak.queue_free)
 
 # ==============================================================================
 # PELU: BOLAS DE PELO, MORDIDA CADA 3ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº BÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚ÂSICO + ONDA, SIESTA DE 3s Y MORDIDAZO
@@ -1937,7 +2086,7 @@ func on_pelu_basic_hit() -> void:
 		return
 	if pelu_charge >= PELU_CHARGE_MAX:
 		return
-	pelu_charge = mini(PELU_CHARGE_MAX, pelu_charge + 1)
+	pelu_charge = mini(PELU_CHARGE_MAX, pelu_charge + energy_charge_gain(1))
 	_emit_pelu_state()
 
 func on_cat_basic_hit() -> void:
@@ -1946,7 +2095,7 @@ func on_cat_basic_hit() -> void:
 		return
 	if cat_laser_charge >= CAT_LASER_CHARGE_MAX:
 		return
-	cat_laser_charge = mini(CAT_LASER_CHARGE_MAX, cat_laser_charge + 1)
+	cat_laser_charge = mini(CAT_LASER_CHARGE_MAX, cat_laser_charge + energy_charge_gain(1))
 	cat_laser_charge_changed.emit(cat_laser_charge, CAT_LASER_CHARGE_MAX, false)
 
 func _shoot_pelu() -> void:
@@ -2222,7 +2371,7 @@ func _cat_stop_laser() -> void:
 func on_negro_hit() -> void:
 	if character_id != "negro" or _negro_hakai_active or current_hp <= 0:
 		return
-	negro_hakai_charge = mini(NEGRO_HAKAI_CHARGE_MAX, negro_hakai_charge + 1)
+	negro_hakai_charge = mini(NEGRO_HAKAI_CHARGE_MAX, negro_hakai_charge + energy_charge_gain(1))
 	negro_state_changed.emit(negro_hakai_charge, NEGRO_HAKAI_CHARGE_MAX, false)
 
 func _shoot_negro() -> void:
@@ -3241,6 +3390,11 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		invuln_timer = invuln_duration
 		SoundManager.play_hit()
 		return
+	# Resistencia: -3% de daño recibido por punto (máximo 30%)
+	var res_stat := int(Progression.get_data(character_id).get("res", 0))
+	if res_stat > 0 and amount > 0:
+		var reduccion := minf(0.30, 0.03 * float(res_stat))
+		amount = maxi(1, int(round(float(amount) * (1.0 - reduccion))))
 	# Espinas (modificador de Diamond): castiga a atacantes cuerpo a cuerpo cercanos.
 	if character_id == "diamond" and _dia_thorns and is_instance_valid(attacker) and attacker.has_method("take_damage"):
 		var atk_dist: float = attacker.global_position.distance_to(global_position) if attacker is Node3D else 0.0
@@ -3256,6 +3410,7 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		dia_gold -= absorbed
 		amount -= int(absorbed)
 	hp_exact = maxf(0.0, hp_exact - float(amount))
+	preload("res://scripts/perks.gd").hurt(self)
 	current_hp = int(floor(hp_exact))
 	hp_changed.emit(current_hp, max_hp)
 	hp_precise_changed.emit(hp_exact, max_hp)
@@ -3287,6 +3442,18 @@ func apply_upgrade(upgrade_id: String) -> void:
 			base_speed += float(extra[1])
 			focus_speed += float(extra[1]) * 0.5
 		"inv": invuln_duration += float(extra[1])
+		"dashcd":
+			_dash_cd_mult *= float(extra[1])
+			_refresh_dash_stats()
+		"glass":
+			max_hp = maxi(3, max_hp - 2)
+			hp_exact = minf(hp_exact, float(max_hp))
+			current_hp = int(floor(hp_exact))
+			hp_changed.emit(current_hp, max_hp)
+			hp_precise_changed.emit(hp_exact, max_hp)
+		"rate":
+			shoot_cooldown *= float(extra[1])
+			shoot_timer.wait_time = shoot_cooldown
 	match upgrade_id:
 		"pelu_heavy", "knight_edge": bullet_damage += 1
 		"pelu_rapid":

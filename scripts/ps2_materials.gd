@@ -38,6 +38,7 @@ static func get_texture(id: String) -> ImageTexture:
 		"limbo_marble": img = _make_limbo_marble_img(64, 64)
 		"mandala": img = _make_mandala_img(128, 128)
 		"shadow_blob": img = _make_shadow_blob_img(32, 32)
+		"glow_blob": img = _make_glow_blob_img(32, 32)
 		"bark": img = _make_bark_img(32, 32)
 		"wood_sign": img = _make_wood_sign_img(64, 32)
 		"fur_cat": img = _make_gritty_fur_img(32, 32, Color(0.24, 0.21, 0.30), Color(0.11, 0.09, 0.16), 101)
@@ -107,7 +108,7 @@ static func get_mat(key: String) -> StandardMaterial3D:
 	match key:
 		"cobble":
 			m.albedo_texture = get_texture("cobble")
-			m.uv1_scale = Vector3(11.0, 7.5, 1.0)
+			m.uv1_scale = Vector3(16.5, 11.0, 1.0)
 			m.roughness = 0.94
 		"dead_grass":
 			m.albedo_texture = get_texture("dead_grass")
@@ -115,7 +116,7 @@ static func get_mat(key: String) -> StandardMaterial3D:
 			m.roughness = 0.98
 		"stone_wall":
 			m.albedo_texture = get_texture("stone_wall")
-			m.uv1_scale = Vector3(4.0, 1.2, 1.0)
+			m.uv1_scale = Vector3(6.0, 1.8, 1.0)
 			m.roughness = 0.92
 		"stone_pillar":
 			m.albedo_texture = get_texture("stone_wall")
@@ -131,7 +132,7 @@ static func get_mat(key: String) -> StandardMaterial3D:
 			m.roughness = 0.98
 		"limbo_floor":
 			m.albedo_texture = get_texture("limbo_marble")
-			m.uv1_scale = Vector3(8.0, 6.0, 1.0)
+			m.uv1_scale = Vector3(12.0, 9.0, 1.0)
 			m.roughness = 0.75
 		"limbo_pillar":
 			m.albedo_texture = get_texture("limbo_marble")
@@ -448,6 +449,20 @@ static func _make_shadow_blob_img(w: int, h: int) -> Image:
 			var d = Vector2(ix - cx, iy - cy).length() / (w * 0.5)
 			var a = clampf((1.0 - d * d) * 0.65, 0.0, 0.65)
 			img.set_pixel(ix, iy, Color(0.0, 0.0, 0.0, a))
+	return img
+
+# Blob radial blanco (RGB blanco, alfa radial): sirve para charcos de luz aditivos
+# y para zonas oscuras multiplicadas por un color casi negro.
+static func _make_glow_blob_img(w: int, h: int) -> Image:
+	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var cx = w * 0.5
+	var cy = h * 0.5
+	for iy in range(h):
+		for ix in range(w):
+			var d = Vector2(ix - cx, iy - cy).length() / (w * 0.5)
+			var a = clampf(1.0 - d, 0.0, 1.0)
+			a = a * a * (3.0 - 2.0 * a)
+			img.set_pixel(ix, iy, Color(1.0, 1.0, 1.0, a))
 	return img
 
 static func _make_bark_img(w: int, h: int) -> Image:

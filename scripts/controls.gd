@@ -20,6 +20,7 @@ static func get_action_defs() -> Array:
 		{"id": "dash_key",    "label": "Dash / Salto",           "default_type": "key",          "default_value": KEY_SPACE},
 		{"id": "focus_block", "label": "Foco / Bloquear",        "default_type": "key",          "default_value": KEY_SHIFT},
 		{"id": "special",     "label": "Especial (alternativo)", "default_type": "key",          "default_value": KEY_F},
+		{"id": "cam_lock",    "label": "Bloquear cursor / Girar cámara", "default_type": "key",    "default_value": KEY_C},
 		{"id": "weapon_next", "label": "Cambiar Arma",           "default_type": "key",          "default_value": KEY_Q},
 		{"id": "weapon_1",    "label": "Arma 1",                 "default_type": "key",          "default_value": KEY_1},
 		{"id": "weapon_2",    "label": "Arma 2",                 "default_type": "key",          "default_value": KEY_2},

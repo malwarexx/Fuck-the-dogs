@@ -70,4 +70,6 @@ static func make(data: Dictionary, number: int, on_pick: Callable) -> Control:
 	btn.mouse_exited.connect(func(): card.modulate = Color(1, 1, 1, card.modulate.a))
 	btn.pressed.connect(on_pick)
 	card.add_child(btn)
+	preload("res://scripts/rarity.gd").decorate(card, data["id"], 240.0, 320.0)
+	card.move_child(btn, -1)
 	return card

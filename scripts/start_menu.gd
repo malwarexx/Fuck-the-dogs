@@ -159,6 +159,7 @@ var _reset_btn: _PillButton = null
 var _close_btn: _PillButton = null
 
 func _ready() -> void:
+	preload("res://scripts/mouse_look.gd").apply_cursor()
 	# Inicializar el singleton de controles
 	if not Controls._instance:
 		var c = Controls.new()

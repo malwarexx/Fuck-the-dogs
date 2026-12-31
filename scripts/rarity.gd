@@ -10,6 +10,92 @@ const TIERS := {
 
 # Lo que no está aquí es común
 const BY_ID := {
+	"cat_o3": "rara",
+	"cat_o4": "rara",
+	"cat_o5": "rara",
+	"cat_o6": "epica",
+	"cat_o7": "epica",
+	"cat_o8": "epica",
+	"cat_o9": "legendaria",
+	"pelu_o3": "rara",
+	"pelu_o4": "rara",
+	"pelu_o5": "rara",
+	"pelu_o6": "epica",
+	"pelu_o7": "epica",
+	"pelu_o8": "epica",
+	"pelu_o9": "legendaria",
+	"negro_o3": "rara",
+	"negro_o4": "rara",
+	"negro_o5": "rara",
+	"negro_o6": "epica",
+	"negro_o7": "epica",
+	"negro_o8": "epica",
+	"negro_o9": "legendaria",
+	"diamond_o3": "rara",
+	"diamond_o4": "rara",
+	"diamond_o5": "rara",
+	"diamond_o6": "epica",
+	"diamond_o7": "epica",
+	"diamond_o8": "epica",
+	"diamond_o9": "legendaria",
+	"mago_o3": "rara",
+	"mago_o4": "rara",
+	"mago_o5": "rara",
+	"mago_o6": "epica",
+	"mago_o7": "epica",
+	"mago_o8": "epica",
+	"mago_o9": "legendaria",
+	"catknight_o3": "rara",
+	"catknight_o4": "rara",
+	"catknight_o5": "rara",
+	"catknight_o6": "epica",
+	"catknight_o7": "epica",
+	"catknight_o8": "epica",
+	"catknight_o9": "legendaria",
+	"cat_x0": "epica",
+	"cat_x1": "rara",
+	"cat_x2": "rara",
+	"cat_x3": "epica",
+	"cat_x4": "rara",
+	"pelu_x0": "epica",
+	"pelu_x1": "rara",
+	"pelu_x2": "rara",
+	"pelu_x3": "epica",
+	"pelu_x4": "rara",
+	"negro_x0": "epica",
+	"negro_x1": "rara",
+	"negro_x2": "rara",
+	"negro_x3": "epica",
+	"negro_x4": "rara",
+	"diamond_x0": "epica",
+	"diamond_x1": "rara",
+	"diamond_x2": "rara",
+	"diamond_x3": "epica",
+	"diamond_x4": "rara",
+	"mago_x0": "epica",
+	"mago_x1": "rara",
+	"mago_x2": "rara",
+	"mago_x3": "epica",
+	"mago_x4": "rara",
+	"catknight_x0": "epica",
+	"catknight_x1": "rara",
+	"catknight_x2": "rara",
+	"catknight_x3": "epica",
+	"catknight_x4": "rara",
+	"cat_stage": "rara",
+	"pelu_claws": "rara",
+	"negro_pounce": "rara",
+	"diamond_crit": "rara",
+	"mago_arcane": "rara",
+	"knight_crit": "rara",
+	"cat_vinyl": "epica",
+	"negro_void": "epica",
+	"diamond_tnt": "epica",
+	"pelu_dodge": "epica",
+	"mago_ward": "epica",
+	"knight_armor": "epica",
+	"cat_solo": "legendaria",
+	"negro_rage": "legendaria",
 	"homing_shots": "rara", "piercing_shots": "rara", "bullet_size": "rara", "crit_pact": "rara",
 	"guitar_chord_echo": "rara", "guitar_amp_wave": "rara", "crossbow_heavy_bolt": "rara", "crossbow_double_string": "rara",
 	"staff_arcane_burst": "rara", "staff_curse_siphon": "rara", "shotgun_choke": "rara", "shotgun_shrapnel": "rara",
@@ -53,42 +139,20 @@ static func _rect(card: Control, pos: Vector2, size: Vector2, color: Color) -> C
 	card.add_child(r)
 	return r
 
-# Borde del color de la rareza, etiqueta con estrellas y brillo en las mejores
+# La rareza solo cambia el marco de la carta
 static func decorate(card: Control, id: String, w: float, h: float) -> void:
 	var tier := of(id)
 	var color: Color = tier["color"]
-	# la legendaria conserva el borde holográfico; las demás lo tapan con su color
-	if tier["stars"] < 4:
-		_rect(card, Vector2(0, 0), Vector2(w, 9), color)
-		_rect(card, Vector2(0, h - 9), Vector2(w, 9), color)
-		_rect(card, Vector2(0, 9), Vector2(9, h - 18), color)
-		_rect(card, Vector2(w - 9, 9), Vector2(9, h - 18), color)
-	else:
-		_rect(card, Vector2(-5, -5), Vector2(w + 10, 4), color)
-		_rect(card, Vector2(-5, h + 1), Vector2(w + 10, 4), color)
-		_rect(card, Vector2(-5, -1), Vector2(4, h + 2), color)
-		_rect(card, Vector2(w + 1, -1), Vector2(4, h + 2), color)
-
-	var tag := Label.new()
-	tag.text = "%s %s" % ["★".repeat(tier["stars"]), tier["name"]]
-	tag.position = Vector2(48, 16)
-	tag.size = Vector2(w - 62, 20)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tag.add_theme_font_size_override("font_size", 12)
-	tag.add_theme_color_override("font_color", color)
-	tag.add_theme_color_override("font_outline_color", Color.BLACK)
-	tag.add_theme_constant_override("outline_size", 6)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(tag)
-
-	if tier["stars"] >= 3:   # destello que cruza la carta
-		var clip := Control.new()
-		clip.size = Vector2(w, 188)
-		clip.clip_contents = true
-		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(clip)
-		var shine := _rect(clip, Vector2(-90, -40), Vector2(34, 300), Color(1, 1, 1, 0.28))
-		shine.rotation = 0.45
-		var tw := shine.create_tween().set_loops()
-		tw.tween_property(shine, "position:x", w + 150.0, 0.7).from(-90.0)
-		tw.tween_interval(0.9 if tier["stars"] == 4 else 1.8)
+	_rect(card, Vector2(0, 0), Vector2(w, 9), color)
+	_rect(card, Vector2(0, h - 9), Vector2(w, 9), color)
+	_rect(card, Vector2(0, 9), Vector2(9, h - 18), color)
+	_rect(card, Vector2(w - 9, 9), Vector2(9, h - 18), color)
+	# línea interior y esquinas, más claras
+	var light := color.lightened(0.45)
+	_rect(card, Vector2(3, 3), Vector2(w - 6, 2), light)
+	_rect(card, Vector2(3, h - 5), Vector2(w - 6, 2), light)
+	_rect(card, Vector2(3, 5), Vector2(2, h - 10), light)
+	_rect(card, Vector2(w - 5, 5), Vector2(2, h - 10), light)
+	for corner in [Vector2(-2, -2), Vector2(w - 14, -2), Vector2(-2, h - 14), Vector2(w - 14, h - 14)]:
+		_rect(card, corner, Vector2(16, 16), color)
+		_rect(card, corner + Vector2(5, 5), Vector2(6, 6), light)

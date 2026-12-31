@@ -3,15 +3,18 @@ class_name Arena
 
 # ==============================================================================
 # ARENA 3D DARK FANTASY PS2 AMPLIADA (PATIO GÓTICO + PUERTAS ISAAC + LIMBO)
-# - Tamaño ampliado: 41 × 27 unidades (HALF_X=20.5, HALF_Z=13.5)
+# - Tamaño ampliado: 62 × 40 unidades (HALF_X=31.0, HALF_Z=20.0)
 # - 4 puertas cardinales (N/S/E/O) con rejas y sellos rúnicos
-# - Obstáculos/pilares variables por cuarto con colisión real
+# - Obstáculos/pilares/muros bajos variables por cuarto con colisión real
 # - 1 DirectionalLight3D sin sombras + halos falsos aditivos (60 FPS)
 # ==============================================================================
 
-const HALF_X: float = 20.5
-const HALF_Z: float = 13.5
+const HALF_X: float = 31.0
+const HALF_Z: float = 20.0
 const DOOR_WIDTH: float = 4.4
+const WALL_HEIGHT: float = 4.4
+const WALL_THICK: float = 1.4
+const LOW_WALL_SOUTH: float = 1.2   # el muro sur queda bajo para no tapar la cámara
 
 var world_env: WorldEnvironment = null
 var env_res: Environment = null
@@ -36,7 +39,10 @@ var _hero_light: OmniLight3D = null
 var _ghost: Dictionary = {}
 var _fade_clock: float = 0.0
 var pillar_spots: Array = []
+var layout_walls: Array = []
 static var _gate_mesh: ArrayMesh = null
+static var _pillar_mesh: ArrayMesh = null
+static var _wall_mesh_cache: Dictionary = {}
 
 func _ready() -> void:
 	_setup_environment()
@@ -53,7 +59,7 @@ func _setup_environment() -> void:
 	env_res.background_color = Color(0.055, 0.052, 0.10)
 	env_res.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env_res.ambient_light_color = Color(0.44, 0.43, 0.64)
-	env_res.ambient_light_energy = 1.32
+	env_res.ambient_light_energy = 1.62
 	env_res.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env_res.fog_enabled = true
 	env_res.fog_light_color = Color(0.085, 0.075, 0.14)
@@ -67,24 +73,26 @@ func _setup_environment() -> void:
 	moon_light = DirectionalLight3D.new()
 	moon_light.name = "MoonLight"
 	moon_light.light_color = Color(1.0, 0.90, 0.80)
-	moon_light.light_energy = 1.45
+	moon_light.light_energy = 1.68
 	moon_light.rotation_degrees = Vector3(-44.0, -34.0, 0.0)
 	moon_light.shadow_enabled = false
 	add_child(moon_light)
 
 	_hero_light = OmniLight3D.new()   # farol cálido que sigue al gato
 	_hero_light.light_color = Color(1.0, 0.68, 0.40)
-	_hero_light.light_energy = 1.1
+	_hero_light.light_energy = 1.4
 	_hero_light.omni_range = 9.0
 	_hero_light.shadow_enabled = false
 	add_child(_hero_light)
 
 func _setup_collision_walls() -> void:
 	var wall_defs = [
-		{"pos": Vector3(0.0, 1.5, -(HALF_Z + 0.6)), "size": Vector3(HALF_X * 2.0 + 2.4, 3.0, 1.2)},
-		{"pos": Vector3(0.0, 1.5, (HALF_Z + 0.6)), "size": Vector3(HALF_X * 2.0 + 2.4, 3.0, 1.2)},
-		{"pos": Vector3(-(HALF_X + 0.6), 1.5, 0.0), "size": Vector3(1.2, 3.0, HALF_Z * 2.0 + 2.4)},
-		{"pos": Vector3((HALF_X + 0.6), 1.5, 0.0), "size": Vector3(1.2, 3.0, HALF_Z * 2.0 + 2.4)},
+		{"pos": Vector3(0.0, 2.2, -(HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, 4.4, 1.4)},
+		{"pos": Vector3(0.0, 2.2, (HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, 4.4, 1.4)},
+		{"pos": Vector3(-(HALF_X + 0.8), 2.2, 0.0), "size": Vector3(1.4, 4.4, HALF_Z * 2.0 + 3.2)},
+		{"pos": Vector3((HALF_X + 0.8), 2.2, 0.0), "size": Vector3(1.4, 4.4, HALF_Z * 2.0 + 3.2)},
+		# Tope invisible sobre los muros para que nada salte fuera de la sala
+		{"pos": Vector3(0.0, 4.4, 0.0), "size": Vector3(HALF_X * 2.0 + 4.0, 0.4, HALF_Z * 2.0 + 4.0)},
 	]
 	for w in wall_defs:
 		var body = StaticBody3D.new()
@@ -131,7 +139,7 @@ func _build_courtyard() -> void:
 
 	var outer = MeshInstance3D.new()
 	var outer_m = PlaneMesh.new()
-	outer_m.size = Vector2(92.0, 72.0)
+	outer_m.size = Vector2(132.0, 104.0)
 	outer.mesh = outer_m
 	outer.material_override = grass_mat
 	outer.position = Vector3(0.0, -0.06, 0.0)
@@ -148,39 +156,53 @@ func _build_courtyard() -> void:
 
 	var rune = MeshInstance3D.new()
 	var rm = PlaneMesh.new()
-	rm.size = Vector2(13.5, 13.5)
+	rm.size = Vector2(34.0, 34.0)
 	rune.mesh = rm
 	rune.material_override = PS2Materials.get_mat("courtyard_rune")
 	rune.position = Vector3(0.0, 0.015, 0.0)
 	_courtyard_group.add_child(rune)
 
-	# Muros góticos dejando aberturas para puertas
+	# Muros góticos más altos y gruesos, dejando aberturas para puertas
 	var st_wall = SurfaceTool.new(); st_wall.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var gap_h = DOOR_WIDTH * 0.5
 	var n_seg = (HALF_X - gap_h)
-	_append_box_to_st(st_wall, Vector3(n_seg, 2.3, 0.9), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), 1.15, -(HALF_Z + 0.55))))
-	_append_box_to_st(st_wall, Vector3(n_seg, 2.3, 0.9), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), 1.15, -(HALF_Z + 0.55))))
-	_append_box_to_st(st_wall, Vector3(n_seg, 0.6, 0.8), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), 0.3, (HALF_Z + 0.55))))
-	_append_box_to_st(st_wall, Vector3(n_seg, 0.6, 0.8), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), 0.3, (HALF_Z + 0.55))))
+	var wall_z := HALF_Z + 0.8
+	var wall_x := HALF_X + 0.8
+	var wh := WALL_HEIGHT
+	var wt := WALL_THICK
+	_append_box_to_st(st_wall, Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
+	_append_box_to_st(st_wall, Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
+	# Remate almenado del muro norte y laterales
+	for sx in [-1.0, 1.0]:
+		for k in range(6):
+			var cx: float = sx * (gap_h + 2.0 + k * ((HALF_X - gap_h - 2.0) / 5.5))
+			_append_box_to_st(st_wall, Vector3(1.4, 0.55, wt + 0.25), Transform3D(Basis(), Vector3(cx, wh + 0.27, -wall_z)))
+	_append_box_to_st(st_wall, Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
+	_append_box_to_st(st_wall, Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
 	var w_seg = (HALF_Z - gap_h)
-	_append_box_to_st(st_wall, Vector3(0.9, 1.9, w_seg), Transform3D(Basis(), Vector3(-(HALF_X + 0.55), 0.95, -(gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(0.9, 1.9, w_seg), Transform3D(Basis(), Vector3(-(HALF_X + 0.55), 0.95, (gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(0.9, 1.9, w_seg), Transform3D(Basis(), Vector3((HALF_X + 0.55), 0.95, -(gap_h + w_seg * 0.5))))
-	_append_box_to_st(st_wall, Vector3(0.9, 1.9, w_seg), Transform3D(Basis(), Vector3((HALF_X + 0.55), 0.95, (gap_h + w_seg * 0.5))))
+	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
+	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
+	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
+	_append_box_to_st(st_wall, Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
+	for sz in [-1.0, 1.0]:
+		for k in range(8):
+			var cz: float = sz * (gap_h + 1.6 + k * ((HALF_Z - gap_h - 1.6) / 7.5))
+			_append_box_to_st(st_wall, Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(-wall_x, wh + 0.27, cz)))
+			_append_box_to_st(st_wall, Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(wall_x, wh + 0.27, cz)))
 	_commit_st(_courtyard_group, st_wall, wall_mat, "WallsBatched")
 
 	# Rejas norte + 4 braseros
 	var st_iron = SurfaceTool.new(); st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(-13, 14):
+	for i in range(-20, 21):
 		var rx = i * 1.5
 		if absf(rx) < gap_h + 0.6:
 			continue
-		_append_cyl_to_st(st_iron, 0.045, 0.045, 1.65, 4, Transform3D(Basis(), Vector3(rx, 3.05, -(HALF_Z + 0.55))))
+		_append_cyl_to_st(st_iron, 0.045, 0.045, 1.65, 4, Transform3D(Basis(), Vector3(rx, wh - 0.35, -wall_z)))
 	var brazier_positions = [
-		Vector3(-15.5, 0, -HALF_Z + 0.9),
-		Vector3(15.5, 0, -HALF_Z + 0.9),
-		Vector3(-HALF_X + 1.0, 0, 7.5),
-		Vector3(HALF_X - 1.0, 0, 7.5),
+		Vector3(-23.5, 0, -HALF_Z + 1.1),
+		Vector3(23.5, 0, -HALF_Z + 1.1),
+		Vector3(-HALF_X + 1.2, 0, 10.5),
+		Vector3(HALF_X - 1.2, 0, 10.5),
 	]
 	for bp in brazier_positions:
 		_append_cyl_to_st(st_iron, 0.42, 0.28, 0.85, 6, Transform3D(Basis(), bp + Vector3(0, 0.42, 0)))
@@ -190,33 +212,34 @@ func _build_courtyard() -> void:
 	# Pilares y lápidas
 	var st_stone = SurfaceTool.new(); st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pillar_positions = [
-		Vector3(-HALF_X - 0.55, 0, -HALF_Z - 0.55), Vector3(HALF_X + 0.55, 0, -HALF_Z - 0.55),
-		Vector3(-HALF_X - 0.55, 0, HALF_Z + 0.55), Vector3(HALF_X + 0.55, 0, HALF_Z + 0.55),
-		Vector3(-gap_h - 0.5, 0, -HALF_Z - 0.55), Vector3(gap_h + 0.5, 0, -HALF_Z - 0.55),
-		Vector3(-gap_h - 0.5, 0, HALF_Z + 0.55), Vector3(gap_h + 0.5, 0, HALF_Z + 0.55),
-		Vector3(-HALF_X - 0.55, 0, -gap_h - 0.5), Vector3(-HALF_X - 0.55, 0, gap_h + 0.5),
-		Vector3(HALF_X + 0.55, 0, -gap_h - 0.5), Vector3(HALF_X + 0.55, 0, gap_h + 0.5),
+		Vector3(-wall_x, 0, -wall_z), Vector3(wall_x, 0, -wall_z),
+		Vector3(-wall_x, 0, wall_z), Vector3(wall_x, 0, wall_z),
+		Vector3(-gap_h - 0.5, 0, -wall_z), Vector3(gap_h + 0.5, 0, -wall_z),
+		Vector3(-gap_h - 0.5, 0, wall_z), Vector3(gap_h + 0.5, 0, wall_z),
+		Vector3(-wall_x, 0, -gap_h - 0.5), Vector3(-wall_x, 0, gap_h + 0.5),
+		Vector3(wall_x, 0, -gap_h - 0.5), Vector3(wall_x, 0, gap_h + 0.5),
 	]
 	for p_pos in pillar_positions:
-		var ph = 2.0 if p_pos.z > 0.0 else 3.9
-		_append_box_to_st(st_stone, Vector3(1.35, ph, 1.35), Transform3D(Basis(), p_pos + Vector3(0, ph * 0.5, 0)))
-		_append_box_to_st(st_stone, Vector3(1.65, 0.35, 1.65), Transform3D(Basis(), p_pos + Vector3(0, ph + 0.15, 0)))
+		var ph = 1.3 if p_pos.z > 0.0 else (wh + 0.6)
+		_append_box_to_st(st_stone, Vector3(1.5, ph, 1.5), Transform3D(Basis(), p_pos + Vector3(0, ph * 0.5, 0)))
+		_append_box_to_st(st_stone, Vector3(1.85, 0.4, 1.85), Transform3D(Basis(), p_pos + Vector3(0, ph + 0.18, 0)))
+		_append_box_to_st(st_stone, Vector3(1.85, 0.3, 1.85), Transform3D(Basis(), p_pos + Vector3(0, 0.15, 0)))
 
 	var rng = RandomNumberGenerator.new(); rng.seed = 6661
 	for i in range(12):
-		var gx = rng.randf_range(-24.0, 24.0) if (i % 2 == 0) else ((-1.0 if i % 4 == 1 else 1.0) * rng.randf_range(HALF_X + 2.5, HALF_X + 7.5))
-		var gz = rng.randf_range(-18.5, -HALF_Z - 2.6) if (i % 2 == 0) else rng.randf_range(-12.0, 11.0)
+		var gx = rng.randf_range(-36.0, 36.0) if (i % 2 == 0) else ((-1.0 if i % 4 == 1 else 1.0) * rng.randf_range(HALF_X + 2.5, HALF_X + 7.5))
+		var gz = rng.randf_range(-28.0, -HALF_Z - 2.6) if (i % 2 == 0) else rng.randf_range(-18.0, 17.0)
 		var rot = Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-6, 6)), deg_to_rad(rng.randf_range(-26, 26)), deg_to_rad(rng.randf_range(-9, 9))))
 		_append_box_to_st(st_stone, Vector3(rng.randf_range(0.8, 1.2), rng.randf_range(1.2, 2.0), 0.32), Transform3D(rot, Vector3(gx, 0.7, gz)))
 	_commit_st(_courtyard_group, st_stone, pillar_mat, "PillarsAndGravesBatched")
 
 	# Árboles muertos + poste cartel
 	var st_wood = SurfaceTool.new(); st_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_box_to_st(st_wood, Vector3(0.18, 1.7, 0.18), Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(-5.0))), Vector3(-7.5, 0.85, -(HALF_Z - 0.15))))
-	for i in range(16):
+	_append_box_to_st(st_wood, Vector3(0.18, 1.7, 0.18), Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(-5.0))), Vector3(-11.0, 0.85, -(HALF_Z - 0.15))))
+	for i in range(18):
 		var side = i % 3
-		var tx = rng.randf_range(-30.0, 30.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 3.5, HALF_X + 10.5))
-		var tz = rng.randf_range(-25.0, -HALF_Z - 3.6) if side == 0 else rng.randf_range(-18.0, 14.0)
+		var tx = rng.randf_range(-45.0, 45.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 3.5, HALF_X + 10.5))
+		var tz = rng.randf_range(-38.0, -HALF_Z - 3.6) if side == 0 else rng.randf_range(-27.0, 21.0)
 		var s = rng.randf_range(0.9, 1.4)
 		var root_xf = Transform3D(Basis.from_euler(Vector3(0, rng.randf_range(0, TAU), 0)).scaled(Vector3.ONE * s), Vector3(tx, 0, tz))
 		_append_cyl_to_st(st_wood, 0.22, 0.52, 5.2, 5, root_xf * Transform3D(Basis.from_euler(Vector3(0.07, 0, -0.05)), Vector3(0, 2.6, 0)))
@@ -224,10 +247,10 @@ func _build_courtyard() -> void:
 		_append_cyl_to_st(st_wood, 0.08, 0.18, 2.6, 4, root_xf * Transform3D(Basis.from_euler(Vector3(-0.31, 0, 0.73)), Vector3(-1.0, 4.0, -0.3)))
 	_commit_st(_courtyard_group, st_wood, bark_mat, "DeadTreesBatched")
 
-	MeshFactory3D.add_box(_courtyard_group, Vector3(1.65, 0.82, 0.12), Vector3(-7.5, 1.75, -(HALF_Z - 0.12)), PS2Materials.get_mat("wood_sign"), Vector3(0, 8, -4))
+	MeshFactory3D.add_box(_courtyard_group, Vector3(1.65, 0.82, 0.12), Vector3(-11.0, 1.75, -(HALF_Z - 0.12)), PS2Materials.get_mat("wood_sign"), Vector3(0, 8, -4))
 
 	var pool_mat = PS2Materials.get_mat("torch_pool")
-	var pool_mesh = PlaneMesh.new(); pool_mesh.size = Vector2(13.5, 13.5)
+	var pool_mesh = PlaneMesh.new(); pool_mesh.size = Vector2(24.0, 24.0)
 	for bp in brazier_positions:
 		var flame_group = Node3D.new(); flame_group.position = bp + Vector3(0, 1.15, 0)
 		_courtyard_group.add_child(flame_group)
@@ -244,10 +267,10 @@ func _build_courtyard() -> void:
 # ==============================================================================
 func _build_doors() -> void:
 	var defs = {
-		"N": {"pos": Vector3(0, 0, -(HALF_Z + 0.35)), "yaw": 0.0},
-		"S": {"pos": Vector3(0, 0, (HALF_Z + 0.35)), "yaw": 180.0},
-		"W": {"pos": Vector3(-(HALF_X + 0.35), 0, 0), "yaw": 90.0},
-		"E": {"pos": Vector3((HALF_X + 0.35), 0, 0), "yaw": -90.0},
+		"N": {"pos": Vector3(0, 0, -(HALF_Z + 0.8)), "yaw": 0.0},
+		"S": {"pos": Vector3(0, 0, (HALF_Z + 0.8)), "yaw": 180.0},
+		"W": {"pos": Vector3(-(HALF_X + 0.8), 0, 0), "yaw": 90.0},
+		"E": {"pos": Vector3((HALF_X + 0.8), 0, 0), "yaw": -90.0},
 	}
 	var iron = PS2Materials.get_mat("iron")
 	var wall = PS2Materials.get_mat("stone_wall")
@@ -262,31 +285,37 @@ func _build_doors() -> void:
 		add_child(root)
 
 		# Muro de bloqueo cuando NO existe cuarto en esa dirección
-		var wall_plug = MeshFactory3D.add_box(root, Vector3(DOOR_WIDTH + 0.4, 2.3, 0.85), Vector3(0, 1.15, 0), wall)
+		var plug_h: float = LOW_WALL_SOUTH if dir == "S" else WALL_HEIGHT
+		var wall_plug = MeshFactory3D.add_box(root, Vector3(DOOR_WIDTH + 0.4, plug_h, WALL_THICK), Vector3(0, plug_h * 0.5, 0), wall)
 
 		# Marco de puerta + reja que sube/baja
 		var frame = Node3D.new(); root.add_child(frame)
 		if dir != "S":
-			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.2, 0.55, 1.1), Vector3(0, 3.65, 0), gold)
+			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.4, 0.6, WALL_THICK + 0.15), Vector3(0, WALL_HEIGHT + 0.1, 0), gold)
 		var gate = Node3D.new(); frame.add_child(gate)
 		if _gate_mesh == null:
 			var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for i in range(-3, 4):
-				_append_cyl_to_st(st, 0.06, 0.06, 2.8, 4, Transform3D(Basis(), Vector3(i * 0.55, 1.4, 0)))
+			var bars_h: float = 3.4
+			for i in range(-4, 5):
+				_append_cyl_to_st(st, 0.065, 0.065, bars_h, 4, Transform3D(Basis(), Vector3(i * 0.52, bars_h * 0.5, 0)))
+			_append_box_to_st(st, Vector3(DOOR_WIDTH, 0.12, 0.14), Transform3D(Basis(), Vector3(0, 0.35, 0)))
+			_append_box_to_st(st, Vector3(DOOR_WIDTH, 0.12, 0.14), Transform3D(Basis(), Vector3(0, bars_h - 0.35, 0)))
 			_gate_mesh = st.commit()
 		var bars = MeshInstance3D.new()
 		bars.mesh = _gate_mesh
 		bars.material_override = iron
 		bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gate.add_child(bars)
+		if dir == "S":
+			gate.scale = Vector3(1.0, 0.45, 1.0)
 
 		# Faro/alfombra rúnica en el suelo delante de la puerta
 		var beacon = MeshInstance3D.new()
-		var bm = PlaneMesh.new(); bm.size = Vector2(3.6, 2.2)
+		var bm = PlaneMesh.new(); bm.size = Vector2(3.8, 2.4)
 		beacon.mesh = bm
 		var bmat = PS2Materials.make_unshaded_unique(Color(0.95, 0.78, 0.28, 0.55), true)
 		beacon.material_override = bmat
-		beacon.position = Vector3(0, 0.035, 1.15)
+		beacon.position = Vector3(0, 0.035, 1.45)
 		frame.add_child(beacon)
 
 		var art = MeshInstance3D.new()
@@ -304,7 +333,10 @@ func set_doors(connections: Dictionary, locked: bool, boss_locked: bool = false)
 		art.visible = kind != "" and kind != "secret"
 		if art.visible:
 			art.mesh = preload("res://scripts/door_art.gd").get_mesh(kind, dir == "S")
-		info["gate"].scale = Vector3(1.0, 1.9, 1.0) if kind == "boss" and dir != "S" else Vector3.ONE
+		if kind == "boss":
+			info["gate"].scale = Vector3(1.0, 0.95 if dir == "S" else 1.3, 1.0)
+		else:
+			info["gate"].scale = Vector3(1.0, 0.45 if dir == "S" else 1.0, 1.0)
 		if kind == "cracked" or not connections.has(dir):
 			info["wall_plug"].visible = true
 			info["frame"].visible = false
@@ -315,7 +347,7 @@ func set_doors(connections: Dictionary, locked: bool, boss_locked: bool = false)
 		var rtype: String = connections[dir]
 		var door_locked: bool = locked or (boss_locked and rtype == "boss")
 		info["is_open"] = not door_locked
-		var target_y = 0.0 if door_locked else 2.85
+		var target_y = 0.0 if door_locked else (1.35 if dir == "S" else 3.35)
 		var gate: Node3D = info["gate"]
 		gate.position.y = target_y
 		var bmat: StandardMaterial3D = info["beacon_mat"]
@@ -347,34 +379,171 @@ func check_door_trigger(player_pos: Vector3) -> String:
 # ==============================================================================
 # OBSTÁCULOS DE PILARES POR CUARTO (CON COLISIÓN REAL)
 # ==============================================================================
+# Definición estática de layouts: pilares + muros bajos en ruinas.
+# Cada layout tiene una estructura distinta (columnata, cruz, anillo roto, etc.).
+static func get_layout_defs(layout_id: int) -> Dictionary:
+	var spots: Array = []
+	var walls: Array = []
+	match layout_id:
+		1: spots = [Vector3(-15.5, 0, -9.0), Vector3(15.5, 0, -9.0), Vector3(-15.5, 0, 9.0), Vector3(15.5, 0, 9.0)]
+		2: spots = [Vector3(-8.5, 0, 0.0), Vector3(8.5, 0, 0.0)]
+		3: spots = [Vector3(0.0, 0, -8.5), Vector3(-17.0, 0, 7.0), Vector3(17.0, 0, 7.0)]
+		4: spots = [Vector3(-16.0, 0, -9.0), Vector3(0.0, 0, -9.0), Vector3(16.0, 0, -9.0), Vector3(-16.0, 0, 9.0), Vector3(0.0, 0, 9.0), Vector3(16.0, 0, 9.0)]
+		5: spots = [Vector3(-17.0, 0, -10.0), Vector3(-8.5, 0, -5.0), Vector3(8.5, 0, 5.0), Vector3(17.0, 0, 10.0)]
+		6: spots = [Vector3(-18.0, 0, -10.5), Vector3(-6.0, 0, -10.5), Vector3(6.0, 0, -10.5), Vector3(18.0, 0, -10.5), Vector3(-18.0, 0, 10.5), Vector3(-6.0, 0, 10.5), Vector3(6.0, 0, 10.5), Vector3(18.0, 0, 10.5)]
+		7: spots = [Vector3(-10.4, 0, -6.0), Vector3(0.0, 0, -12.0), Vector3(10.4, 0, -6.0), Vector3(-10.4, 0, 6.0), Vector3(0.0, 0, 12.0), Vector3(10.4, 0, 6.0)]
+		8: spots = [Vector3(-12.0, 0, -7.5), Vector3(-12.0, 0, 0.0), Vector3(-12.0, 0, 7.5), Vector3(12.0, 0, -7.5), Vector3(12.0, 0, 0.0), Vector3(12.0, 0, 7.5)]
+		9:  # ruinas en esquina: pilares extremos + muros bajos en diagonal
+			spots = [Vector3(-22.0, 0, -12.0), Vector3(22.0, 0, -12.0), Vector3(-22.0, 0, 12.0), Vector3(22.0, 0, 12.0)]
+			walls = [
+				{"pos": Vector3(-11.5, 0, -6.5), "rot": 0.0, "len": 9.0, "h": 1.9},
+				{"pos": Vector3(11.5, 0, 6.5), "rot": 0.0, "len": 9.0, "h": 1.9},
+				{"pos": Vector3(-17.0, 0, 8.5), "rot": PI * 0.5, "len": 6.0, "h": 2.1},
+				{"pos": Vector3(17.0, 0, -8.5), "rot": PI * 0.5, "len": 6.0, "h": 2.1},
+			]
+		10:  # columnata: dos hileras de pilares + muros flanqueando el centro
+			spots = [Vector3(-19.0, 0, -9.0), Vector3(-19.0, 0, 0.0), Vector3(-19.0, 0, 9.0), Vector3(19.0, 0, -9.0), Vector3(19.0, 0, 0.0), Vector3(19.0, 0, 9.0)]
+			walls = [
+				{"pos": Vector3(-11.0, 0, -11.5), "rot": 0.0, "len": 9.0, "h": 1.8},
+				{"pos": Vector3(11.0, 0, 11.5), "rot": 0.0, "len": 9.0, "h": 1.8},
+			]
+		11:  # ruinas asimétricas: muros en zigzag y pilares en las esquinas
+			spots = [Vector3(-24.0, 0, -14.0), Vector3(24.0, 0, -14.0), Vector3(-24.0, 0, 14.0), Vector3(24.0, 0, 14.0)]
+			walls = [
+				{"pos": Vector3(-13.0, 0, -7.5), "rot": 0.0, "len": 9.0, "h": 1.9},
+				{"pos": Vector3(13.0, 0, 7.5), "rot": 0.0, "len": 9.0, "h": 1.9},
+				{"pos": Vector3(0.0, 0, -13.5), "rot": PI * 0.5, "len": 6.0, "h": 2.0},
+				{"pos": Vector3(0.0, 0, 13.5), "rot": PI * 0.5, "len": 6.0, "h": 2.0},
+			]
+		_:
+			spots = []
+			walls = []
+	return {"spots": spots, "walls": walls}
+
+static func is_layout_blocked(layout_id: int, pos: Vector3, radius: float = 0.0) -> bool:
+	var defs := get_layout_defs(layout_id)
+	for sp in defs["spots"]:
+		if Vector2(pos.x - sp.x, pos.z - sp.z).length() < 1.7 + radius:
+			return true
+	for w in defs["walls"]:
+		var wp: Vector3 = w["pos"]
+		var d := Vector3(pos.x - wp.x, 0.0, pos.z - wp.z).rotated(Vector3.UP, -float(w["rot"]))
+		if absf(d.x) < float(w["len"]) * 0.5 + radius + 0.55 and absf(d.z) < 0.55 + radius + 0.55:
+			return true
+	return false
+
+# True si pos pisa un pilar o muro de la sala actual (margen opcional).
+func is_blocked(pos: Vector3, radius: float = 0.0) -> bool:
+	for sp in pillar_spots:
+		if Vector2(pos.x - sp.x, pos.z - sp.z).length() < 1.7 + radius:
+			return true
+	for w in layout_walls:
+		var wp: Vector3 = w["pos"]
+		var d := Vector3(pos.x - wp.x, 0.0, pos.z - wp.z).rotated(Vector3.UP, -float(w["rot"]))
+		if absf(d.x) < float(w["len"]) * 0.5 + radius + 0.55 and absf(d.z) < 0.55 + radius + 0.55:
+			return true
+	return false
+
+static func _get_pillar_mesh() -> ArrayMesh:
+	if _pillar_mesh == null:
+		var mesh := ArrayMesh.new()
+		var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bm := BoxMesh.new()
+		for d in [
+			[Vector3(2.4, 0.35, 2.4), Vector3(0, 0.175, 0)],
+			[Vector3(2.0, 2.7, 2.0), Vector3(0, 1.6, 0)],
+			[Vector3(2.4, 0.3, 2.4), Vector3(0, 3.05, 0)],
+		]:
+			bm = BoxMesh.new(); bm.size = d[0]
+			st.append_from(bm, 0, Transform3D(Basis(), d[1]))
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, PS2Materials.get_mat("stone_pillar"))
+		var st2 = SurfaceTool.new(); st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var gm := BoxMesh.new(); gm.size = Vector3(2.55, 0.25, 2.55)
+		st2.append_from(gm, 0, Transform3D(Basis(), Vector3(0, 3.3, 0)))
+		st2.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, PS2Materials.get_mat("limbo_gold"))
+		_pillar_mesh = mesh
+	return _pillar_mesh
+
+static func _get_wall_mesh(length: float, height: float) -> ArrayMesh:
+	var key := "%d_%d" % [int(round(length * 10.0)), int(round(height * 10.0))]
+	if not _wall_mesh_cache.has(key):
+		var mesh := ArrayMesh.new()
+		var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var parts = [
+			[Vector3(length, height, 1.0), Vector3(0, height * 0.5, 0)],
+			[Vector3(length + 0.4, 0.35, 1.35), Vector3(0, 0.175, 0)],
+			[Vector3(length + 0.25, 0.2, 1.2), Vector3(0, height + 0.02, 0)],
+		]
+		# Almenas rotas (solo algunas, para dar aspecto de ruina)
+		var crenels := maxi(2, int(length / 2.6))
+		for i in range(crenels):
+			if i % 3 == 1:
+				continue
+			var cx: float = -length * 0.5 + (float(i) + 0.5) * (length / float(crenels))
+			parts.append([Vector3(0.9, 0.45, 1.1), Vector3(cx, height + 0.3, 0)])
+		for p in parts:
+			var bm := BoxMesh.new(); bm.size = p[0]
+			st.append_from(bm, 0, Transform3D(Basis(), p[1]))
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, PS2Materials.get_mat("stone_pillar"))
+		_wall_mesh_cache[key] = mesh
+	return _wall_mesh_cache[key]
+
 func set_room_layout(layout_id: int) -> void:
 	for c in _obstacles_group.get_children():
+		_obstacles_group.remove_child(c)
 		c.queue_free()
-	var spots: Array = []
-	match layout_id:
-		1: spots = [Vector3(-9.5, 0, -5.0), Vector3(9.5, 0, -5.0), Vector3(-9.5, 0, 5.0), Vector3(9.5, 0, 5.0)]
-		2: spots = [Vector3(-6.0, 0, 0.0), Vector3(6.0, 0, 0.0)]
-		3: spots = [Vector3(0.0, 0, -4.5), Vector3(-11.0, 0, 4.0), Vector3(11.0, 0, 4.0)]
-		4: spots = [Vector3(-10.0, 0, -5.5), Vector3(0.0, 0, -5.5), Vector3(10.0, 0, -5.5), Vector3(-10.0, 0, 5.5), Vector3(0.0, 0, 5.5), Vector3(10.0, 0, 5.5)]
-		5: spots = [Vector3(-11.0, 0, -6.0), Vector3(-5.5, 0, -3.0), Vector3(5.5, 0, 3.0), Vector3(11.0, 0, 6.0)]
-		_: spots = []
+	var defs := get_layout_defs(layout_id)
+	var spots: Array = defs["spots"]
+	var walls: Array = defs["walls"]
 	pillar_spots = spots
+	layout_walls = walls
 
-	var p_mat = PS2Materials.get_mat("stone_pillar")
-	var g_mat = PS2Materials.get_mat("limbo_gold")
 	for sp in spots:
 		var body = StaticBody3D.new()
 		body.add_to_group("walls")
 		body.collision_layer = 1
 		body.collision_mask = 0
 		body.position = sp
+		body.set_meta("fade_hx", 1.2)
+		body.set_meta("fade_hz", 1.2)
+		body.set_meta("fade_top", 3.4)
+		body.set_meta("cull_r", 2.6)
 		var col = CollisionShape3D.new()
 		var bshape = BoxShape3D.new()
-		bshape.size = Vector3(2.2, 3.0, 2.2)
-		col.shape = bshape; col.position = Vector3(0, 1.5, 0)
+		bshape.size = Vector3(2.4, 3.4, 2.4)
+		col.shape = bshape; col.position = Vector3(0, 1.7, 0)
 		body.add_child(col)
-		MeshFactory3D.add_box(body, Vector3(2.2, 2.6, 2.2), Vector3(0, 1.3, 0), p_mat, Vector3.ZERO, "", 0.04, 301)
-		MeshFactory3D.add_box(body, Vector3(2.5, 0.35, 2.5), Vector3(0, 2.75, 0), g_mat, Vector3.ZERO, "", 0.02, 302)
+		var mi = MeshInstance3D.new()
+		mi.mesh = _get_pillar_mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(mi)
+		_obstacles_group.add_child(body)
+
+	for w in walls:
+		var body = StaticBody3D.new()
+		body.add_to_group("walls")
+		body.collision_layer = 1
+		body.collision_mask = 0
+		body.position = w["pos"]
+		body.rotation.y = float(w["rot"])
+		var length: float = float(w["len"])
+		var height: float = float(w["h"])
+		body.set_meta("fade_hx", length * 0.5)
+		body.set_meta("fade_hz", 0.65)
+		body.set_meta("fade_top", height + 0.5)
+		body.set_meta("cull_r", length * 0.5 + 1.2)
+		var col = CollisionShape3D.new()
+		var cshape = BoxShape3D.new()
+		cshape.size = Vector3(length, height, 1.0)
+		col.shape = cshape; col.position = Vector3(0, height * 0.5, 0)
+		body.add_child(col)
+		var mi = MeshInstance3D.new()
+		mi.mesh = _get_wall_mesh(length, height)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(mi)
 		_obstacles_group.add_child(body)
 
 # ==============================================================================
@@ -454,10 +623,35 @@ func enter_limbo_mode() -> void:
 		env_res.fog_light_color = Color(0.18, 0.09, 0.11)
 		env_res.fog_density = 0.017
 		env_res.ambient_light_color = Color(0.60, 0.48, 0.42)
-		env_res.ambient_light_energy = 1.48
+		env_res.ambient_light_energy = 1.72
 	if moon_light:
 		moon_light.light_color = Color(1.0, 0.92, 0.72)
-		moon_light.light_energy = 1.40
+		moon_light.light_energy = 1.62
+
+# Sale del modo Limbo: restaura el patio, puertas y ambiente normal.
+# La catedral queda oculta para no renderizarla fuera de la sala del jefe.
+func exit_limbo_mode() -> void:
+	if not _in_limbo:
+		return
+	_in_limbo = false
+	if is_instance_valid(_limbo_group): _limbo_group.visible = false
+	if is_instance_valid(_courtyard_group): _courtyard_group.visible = true
+	for d in _doors.values():
+		d["root"].visible = true
+		d["art"].visible = false
+		d["frame"].visible = false
+		d["gate"].visible = false
+		d["wall_plug"].visible = true
+		d["is_open"] = false
+	if env_res:
+		env_res.background_color = Color(0.055, 0.052, 0.10)
+		env_res.fog_light_color = Color(0.085, 0.075, 0.14)
+		env_res.fog_density = 0.013
+		env_res.ambient_light_color = Color(0.44, 0.43, 0.64)
+		env_res.ambient_light_energy = 1.62
+	if moon_light:
+		moon_light.light_color = Color(1.0, 0.90, 0.80)
+		moon_light.light_energy = 1.68
 
 # Vuelve translúcido el pilar que tape al gato o a un perro
 func _fade_pillars() -> void:
@@ -468,6 +662,8 @@ func _fade_pillars() -> void:
 		var hide := false
 		for t in targets:
 			var off: Vector3 = body.global_position - t.global_position
+			if is_instance_valid(Main.player_ref):
+				off = off.rotated(Vector3.UP, -Main.player_ref.cam_yaw)
 			if off.z > 0.6 and off.z < 4.8 and absf(off.x) < 2.1:
 				hide = true
 				break

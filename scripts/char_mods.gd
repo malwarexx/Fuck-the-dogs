@@ -60,7 +60,7 @@ static func on_hit(enemy: Node3D, amount_left: int) -> void:
 		return
 	var mods: Dictionary = player.mods
 	if mods.has("cat_amp"):
-		player.cat_laser_charge = mini(player.CAT_LASER_CHARGE_MAX, player.cat_laser_charge + 1)
+		player.cat_laser_charge = mini(player.CAT_LASER_CHARGE_MAX, player.cat_laser_charge + player.energy_charge_gain(1))
 	if not dead and mods.has("negro_blackflash") and randf() < 0.15:
 		FX.burst(tree, "negro", enemy.global_position + Vector3(0, 1.2, 0), 2.2)
 		_inside = true
@@ -76,9 +76,9 @@ static func on_hit(enemy: Node3D, amount_left: int) -> void:
 	if not dead:
 		return
 	if mods.has("pelu_dream"):
-		player.pelu_charge = mini(player.PELU_CHARGE_MAX, player.pelu_charge + 4)
+		player.pelu_charge = mini(player.PELU_CHARGE_MAX, player.pelu_charge + player.energy_charge_gain(4))
 	if mods.has("negro_hunger"):
-		player.negro_hakai_charge = mini(player.NEGRO_HAKAI_CHARGE_MAX, player.negro_hakai_charge + 6)
+		player.negro_hakai_charge = mini(player.NEGRO_HAKAI_CHARGE_MAX, player.negro_hakai_charge + player.energy_charge_gain(6))
 	if mods.has("diamond_emerald") and randf() < 0.20:
 		player.mage_buff("heal")
 	if mods.has("mago_ink") and player._mage_book != null:
