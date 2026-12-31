@@ -97,6 +97,7 @@ var _pending_stat_picks: int = 0
 var _stat_panel: CanvasLayer = null
 var _run_ready: bool = false
 var _intro: CanvasLayer = null
+var _ambient_on: bool = false
 var _cull_timer: float = 0.0
 static var _exp_orb_mesh: Mesh = null
 static var _exp_orb_mat: StandardMaterial3D = null
@@ -2689,13 +2690,14 @@ func _play_intro() -> void:
 	if is_instance_valid(_intro) and is_instance_valid(player) and player.visuals != null:
 		_intro.player = player
 		_intro.hud = get_node("UI")
+		_ambient_on = SoundManager.play_ambient(4.0)
 		_intro.start()
 		await _intro.finished
 	elif is_instance_valid(_intro):
 		_intro.queue_free()
 	# ya se puede jugar: cartel del piso, música y mejoras pendientes
 	_show_floor_chain_sign("PISO 1: SUPERFICIE", "EL PATIO EXTERIOR")
-	if SoundManager.play_dungeon_music():
+	if not _ambient_on and not SoundManager.play_ambient(3.0) and SoundManager.play_dungeon_music():
 		get_node("UI").add_child(preload("res://scripts/now_playing.gd").new())
 	_run_ready = true
 

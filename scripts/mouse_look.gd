@@ -2,6 +2,7 @@ extends CanvasLayer
 # Cursor pixel art y cámara libre: con la tecla "cam_lock" (C) el cursor se bloquea y el mouse gira la cámara
 
 const SENSITIVITY := 0.0035
+const DRAW_SENSITIVITY := 0.0016   # dibujando: el trazo queda "pintado" en el aire
 
 static var _cursor: ImageTexture = null
 var player: Node3D = null
@@ -66,7 +67,8 @@ func _process(_delta: float) -> void:
 	if _cross.visible:
 		var book = player.get("_mage_book")
 		if _is_drawing_rune() and book != null:
-			_cross.position = book.brush_screen_pos()   # la mira es el pincel
+			# con el mouse bloqueado el pincel es el centro de la pantalla
+			_cross.position = get_viewport().get_visible_rect().size * 0.5 if locked else book.brush_screen_pos()
 		else:
 			_cross.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 		_cross.queue_redraw()
@@ -78,13 +80,14 @@ func _input(event: InputEvent) -> void:
 		if locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var drawing := _is_drawing_rune()
 			# Al dibujar con Chocolate, la cámara rota suave y el mouse permanece capturado (no queda libre)
-			if not drawing:   # dibujando, la cámara se queda quieta
-				player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * SENSITIVITY, -PI, PI)
-				player.tilt_camera(event.relative.y * SENSITIVITY)
-			else:
+			var sens := SENSITIVITY
+			if drawing:   # la mira no se mueve: se dibuja girando la cámara
 				var book = player.get("_mage_book")
 				if book != null and book.has_method("add_locked_delta"):
 					book.add_locked_delta(event.relative)
+					sens = DRAW_SENSITIVITY
+			player.cam_yaw = wrapf(player.cam_yaw - event.relative.x * sens, -PI, PI)
+			player.tilt_camera(event.relative.y * sens)
 		elif locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _is_menu_open():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:   # sin bloquear: arrastra la rueda

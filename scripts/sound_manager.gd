@@ -398,8 +398,34 @@ func play_normal_music() -> void:
 		_music_player.volume_db = master_music_volume_db
 		_music_player.play()
 
+var _fade_tween: Tween = null
+
+# Busca audio/Ambient_1 (wav, ogg o mp3) y la hace aparecer poco a poco, en bucle
+func play_ambient(fade_in: float = 3.0) -> bool:
+	if not is_instance_valid(_music_player): return false
+	for file in DirAccess.get_files_at("res://audio"):
+		var path = "res://audio/" + file.trim_suffix(".import").trim_suffix(".remap")
+		if not path.get_file().get_basename().to_lower() == "ambient_1" or not ResourceLoader.exists(path):
+			continue
+		var stream = load(path) as AudioStream
+		if stream == null: continue
+		if _fade_tween: _fade_tween.kill()
+		_boss_music_state = 0
+		_is_boss_loop_active = false
+		normal_music = stream
+		_music_player.stream = stream
+		_music_player.volume_db = -60.0
+		_music_player.play()
+		if not _music_player.finished.is_connected(_on_menu_music_finished):
+			_music_player.finished.connect(_on_menu_music_finished)
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_music_player, "volume_db", master_music_volume_db, fade_in)
+		return true
+	return false
+
 func play_menu_music() -> void:
 	if not is_instance_valid(_music_player): return
+	if _fade_tween: _fade_tween.kill()
 	var stream = load("res://audio/Music menu.wav") as AudioStream
 	if stream == null:
 		push_error("SoundManager: no se encontró 'res://audio/Music menu.wav'")

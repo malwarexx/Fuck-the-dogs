@@ -24,6 +24,9 @@ var _stroke := PackedVector2Array()
 var _drawing: bool = false
 var _locked_pos := Vector2.ZERO
 var _brush_2d := Vector2.ZERO
+var _trail: MeshInstance3D = null
+var _draw_view := Vector2.ZERO   # yaw y pitch antes de dibujar
+var _view_saved: bool = false
 var _anim_t := 0.0
 var _success_t := 0.0
 var _miss_shake_t := 0.0
@@ -70,14 +73,17 @@ func brush_screen_pos() -> Vector2:
 
 # Recibe movimiento relativo del mouse cuando la cámara está bloqueada (mouse_look.gd)
 func add_locked_delta(rel: Vector2) -> void:
+	if not _view_saved:
+		_view_saved = true
+		_draw_view = Vector2(player.cam_yaw, player.cam_pitch)
 	if not _drawing:
 		_drawing = true
 		_stroke.clear()
 		_locked_pos = Vector2.ZERO
 		_brush_2d = Vector2.ZERO
 		_stroke.append(_locked_pos)
-	_locked_pos += rel * LOCKED_SENS
-	var lim := CANVAS_LIMIT - 8.0
+	_locked_pos += rel
+	var lim := CANVAS_LIMIT * 3.0
 	if _locked_pos.length() > lim:
 		_locked_pos = _locked_pos.normalized() * lim
 	_brush_2d = _locked_pos
@@ -161,6 +167,7 @@ func _build_3d_canvas() -> void:
 	stroke_mi.mesh = _stroke_mesh
 	stroke_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rune_3d.add_child(stroke_mi)
+	_trail = stroke_mi
 
 	# Cinta 3D para la runa reconocida (destello) o la guía de error
 	_guide_mesh = ImmediateMesh.new()
@@ -212,6 +219,10 @@ func _get_forward_xz() -> Vector3:
 
 func _update_3d_transform(delta: float) -> void:
 	if not is_instance_valid(_rune_3d) or not is_instance_valid(player):
+		return
+	if _is_cam_locked() and is_instance_valid(player.camera):
+		var view: Transform3D = player.camera.global_transform.orthonormalized()
+		_rune_3d.global_transform = Transform3D(view.basis, view.origin - view.basis.z * 4.9)
 		return
 	var fwd := _get_forward_xz()
 	var target_pos: Vector3 = player.global_position + Vector3(0.0, PLANE_HEIGHT, 0.0) + fwd * PLANE_DIST
@@ -278,6 +289,9 @@ func _update_3d_meshes(delta: float) -> void:
 		return
 
 	_update_3d_transform(delta)
+	# el trazo se desplaza para que la punta quede siempre en la mira
+	var pinned := _is_cam_locked()
+	_trail.position = Vector3(-_brush_2d.x, _brush_2d.y, 0.0) * STROKE_TO_3D if pinned and _drawing else Vector3.ZERO
 	_stroke_mesh.clear_surfaces()
 	_guide_mesh.clear_surfaces()
 
@@ -295,7 +309,7 @@ func _update_3d_meshes(delta: float) -> void:
 		_append_ribbon(_stroke_mesh, _stroke, 0.068, 0.02, _stroke_outer_mat)
 		_append_ribbon(_stroke_mesh, _stroke, 0.028, 0.035, _stroke_inner_mat)
 		_brush_orb.visible = true
-		_brush_orb.position = Vector3(_brush_2d.x * STROKE_TO_3D, -_brush_2d.y * STROKE_TO_3D, 0.05)
+		_brush_orb.position = Vector3(0, 0, 0.05) if pinned else Vector3(_brush_2d.x * STROKE_TO_3D, -_brush_2d.y * STROKE_TO_3D, 0.05)
 		_brush_orb.scale = Vector3.ONE * (0.92 + sin(_anim_t * 16.0) * 0.20)
 		_brush_mat.albedo_color = Color(1.0, 0.95, 1.0, 0.98)
 	else:
@@ -354,6 +368,13 @@ func _process(delta: float) -> void:
 			_miss_shake_t = 0.42
 		add_rune(result["id"])
 		_stroke.clear()
+		if _view_saved:   # la cámara vuelve suave a donde apuntabas
+			_view_saved = false
+			var from := Vector2(player.cam_yaw, player.cam_pitch)
+			var back := create_tween()
+			back.tween_method(func(k: float):
+				player.cam_yaw = lerp_angle(from.x, _draw_view.x, k)
+				player.cam_pitch = lerpf(from.y, _draw_view.y, k), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_SINE)
 
 	_update_3d_meshes(delta)
 	if is_instance_valid(player):

@@ -28,6 +28,8 @@ func _fade(node: CanvasItem, alpha: float, time: float) -> void:
 	await tw.finished
 
 func _run() -> void:
+	SoundManager.fade_out_music(1.6)
+	await get_tree().create_timer(1.2).timeout   # la música del menú se apaga antes de cargar
 	await _fade(_black, 1.0, 0.45)   # 1) fade desde el menú
 	await _fade(_art, 1.0, 0.30)     # 2) pantalla de carga
 	var started = Time.get_ticks_msec()
