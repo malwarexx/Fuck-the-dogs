@@ -59,8 +59,8 @@ const NEGRO_WAVE_DMG: int = 3
 const NEGRO_WAVE_EVERY: int = 3
 const NEGRO_HAKAI_CHARGE_MAX: int = 50
 const NEGRO_HAKAI_DURATION: float = 2.0
-const NEGRO_HAKAI_DPS: float = 35.0
-const NEGRO_HAKAI_BOSS_DPS: float = 8.0
+const NEGRO_HAKAI_DPS: float = 110.0
+const NEGRO_HAKAI_BOSS_DPS: float = 24.0
 const NEGRO_HAKAI_RANGE: float = 36.0
 const NEGRO_HAKAI_TURN_SPEED: float = 8.0
 # NEGRO: sweep de garras pixelado (misma tecnica que el arco de DIAMOND, en verde)
@@ -2977,6 +2977,8 @@ func _dia_spawn_block_hit_fx() -> void:
 
 # Llamado por bullet.gd cuando un proyectil enemigo golpea a negro bloqueando
 func try_negro_block(incoming_dmg: int, hit_node: Node3D, hit_dir: Vector3) -> int:
+	if character_id == "catknight" and _knight != null:
+		return _knight.try_block(incoming_dmg, hit_dir)
 	if character_id != "negro" or not _negro_blocking or current_hp <= 0:
 		return incoming_dmg
 	if _negro_parry_timer > 0.0:
@@ -3005,17 +3007,37 @@ func _do_parry(_ignored_node: Node3D, bullet_dir: Vector3) -> void:
 		tw.tween_property(flash, "scale", Vector3(3.0, 3.0, 3.0), 0.14).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 
 		tw.chain().tween_callback(flash.queue_free)
-	# Devolver la bala: instanciar un proyectil amigo apuntando en sentido contrario
-	if bullet_scene and is_instance_valid(par):
-		var reflected = bullet_scene.instantiate() as Bullet
-		par.add_child(reflected)
-		reflected.global_position = global_position + Vector3(0, Bullet.BULLET_Y, 0)
-		var reflected_dir = -bullet_dir; reflected_dir.y = 0.0
-		if reflected_dir.length_squared() < 0.01:
-			var aim = _aim_world - global_position; aim.y = 0.0
-			reflected_dir = aim.normalized() if aim.length_squared() > 0.001 else Vector3.FORWARD
-		reflected.setup(reflected_dir.normalized(), false, 22.0, 4, "note", 0.0, 2, 1.4, true)
+	var back := -bullet_dir
+	back.y = 0.0
+	reflect_to_nearest(global_position, back, 4 + maxi(bullet_damage - 1, 0))
 	SoundManager.play_upgrade()
+
+# Parry: la bala devuelta busca sola al enemigo más cercano
+func reflect_to_nearest(from: Vector3, fallback: Vector3, damage: int) -> void:
+	var par = _bullets_node if is_instance_valid(_bullets_node) else get_parent()
+	if not bullet_scene or not is_instance_valid(par):
+		return
+	var best: Node3D = null
+	var best_d := INF
+	for e in _get_enemies():
+		if not is_instance_valid(e) or ("hp" in e and e.hp <= 0):
+			continue
+		var d: float = e.global_position.distance_squared_to(from)
+		if d < best_d:
+			best_d = d
+			best = e
+	var dir: Vector3 = fallback if best == null else best.global_position - from
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = Vector3.FORWARD
+	var shot := func():
+		if not is_instance_valid(par):
+			return
+		var b = bullet_scene.instantiate() as Bullet
+		par.add_child(b)
+		b.global_position = Vector3(from.x, Bullet.BULLET_Y, from.z)
+		b.setup(dir.normalized(), false, 24.0, damage, "note", 1.0, 1, 1.4, true)
+	shot.call_deferred()
 
 func _spawn_block_hit_fx() -> void:
 	if _block_mat == null:
@@ -3224,6 +3246,8 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		var atk_dist: float = attacker.global_position.distance_to(global_position) if attacker is Node3D else 0.0
 		if atk_dist <= DIA_THORNS_RANGE:
 			attacker.take_damage(DIA_THORNS_DMG)
+	if character_id == "catknight" and _knight != null and _knight.try_melee(attacker):
+		return
 	if perks.has("second_wind") and not perks.has("second_wind_used") and hp_exact + dia_gold - float(amount) < 1.0:
 		perks["second_wind_used"] = true
 		hp_exact = 4.0 + float(amount)
@@ -3254,6 +3278,15 @@ func apply_upgrade(upgrade_id: String) -> void:
 	for item in UpgradePanel.ALL_UPGRADES:
 		if item["id"] == upgrade_id and item.has("for"):
 			perks[upgrade_id] = true
+	var extra: Array = preload("res://scripts/perks.gd").EXTRA.get(upgrade_id, ["", 0])
+	match extra[0]:
+		"hp":
+			max_hp += int(extra[1])
+			heal(int(extra[1]))
+		"spd":
+			base_speed += float(extra[1])
+			focus_speed += float(extra[1]) * 0.5
+		"inv": invuln_duration += float(extra[1])
 	match upgrade_id:
 		"pelu_heavy", "knight_edge": bullet_damage += 1
 		"pelu_rapid":

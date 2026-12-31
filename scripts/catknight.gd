@@ -18,6 +18,10 @@ var _flurry_timer: float = 0.0
 var _aim := Vector3.FORWARD
 var _time: float = 0.0
 var _cine: float = -1.0   # tiempo de la animación; -1 = sin animación
+var _origin := Vector3.ZERO   # desde dónde golpea el stand
+var _blocking := false
+var _parry_window := 0.0
+var _parry_anim := 0.0
 var _cam_from: Transform3D
 var _cam_to: Transform3D
 var _bars: CanvasLayer
@@ -149,6 +153,16 @@ static func build_rig() -> Dictionary:
 	_solid(head_n, Vector3(0.36, 0.07, 0.30), Vector3(0, 1.14, -0.01), white)
 	_solid(head_n, Vector3(0.44, 0.035, 0.20), Vector3(0, 0.985, 0.28), white)
 	_solid(head_n, Vector3(0.49, 0.035, 0.41), Vector3(0, 0.985, 0.0), Color(0.72, 0.74, 0.82))
+	var gold := Color(1.0, 0.76, 0.22)
+	var gem := Color(0.45, 0.95, 1.0)
+	_solid(body, Vector3(0.44, 0.07, 0.34), Vector3(0, 0.43, 0), gold)
+	_solid(body, Vector3(0.10, 0.10, 0.04), Vector3(0, 0.39, 0.19), gem, Vector3(0, 0, 45))
+	_solid(head_n, Vector3(0.11, 0.09, 0.02), Vector3(0, 1.04, 0.205), gold)
+	_solid(head_n, Vector3(0.04, 0.04, 0.02), Vector3(0, 1.04, 0.22), gem)
+	for side in [-1.0, 1.0]:
+		_solid(head_n, Vector3(0.09, 0.05, 0.015), Vector3(side * 0.27, 0.60, 0.25), Color(0.94, 0.58, 0.55))
+		for row in [-1.0, 1.0]:
+			_solid(head_n, Vector3(0.24, 0.012, 0.012), Vector3(side * 0.34, 0.575 + row * 0.028, 0.28), Color.WHITE, Vector3(0, 0, side * row * 9.0))
 	var arm_l: Node3D = pivot.call(body, Vector3(-0.24, 0.34, 0))
 	var arm_r: Node3D = pivot.call(body, Vector3(0.24, 0.34, 0))
 	for arm in [arm_l, arm_r]:
@@ -165,6 +179,10 @@ static func build_rig() -> Dictionary:
 	var cape: Node3D = pivot.call(body, Vector3(0, 0.36, -0.13))
 	var cape2: Node3D = pivot.call(cape, Vector3.ZERO)
 	var cape3: Node3D = pivot.call(cape2, Vector3.ZERO)
+	var red := Color(0.72, 0.10, 0.20)
+	_solid(cape, Vector3(0.48, 0.30, 0.04), Vector3(0, -0.08, -0.06), red, Vector3(10, 0, 0))
+	_solid(cape2, Vector3(0.54, 0.28, 0.04), Vector3(0, -0.33, -0.12), red, Vector3(14, 0, 0))
+	_solid(cape3, Vector3(0.60, 0.10, 0.045), Vector3(0, -0.50, -0.17), Color(1.0, 0.76, 0.22), Vector3(14, 0, 0))
 	return {"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r, "cape": cape, "cape_s2": cape2,
 		"cape_s3": cape3, "leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes, "neck": neck, "eyes_n": eyes_n, "ears": ears}
 
@@ -229,13 +247,16 @@ static func build_stand() -> Dictionary:
 	body.add_child(arm)
 	_solid(arm, Vector3(0.20, 0.20, 0.46), Vector3(0, 0, 0.20), armor)
 	_solid(arm, Vector3(0.28, 0.28, 0.24), Vector3(0, 0, 0.48), plate)
-	_solid(arm, Vector3(0.62, 0.12, 0.10), Vector3(0, 0, 0.66), bone)
-	_solid(arm, Vector3(0.06, 0.24, 1.40), Vector3(0, 0, 1.40), crystal)
-	_solid(arm, Vector3(0.08, 0.07, 1.30), Vector3(0, 0, 1.36), Color.WHITE)
-	_solid(arm, Vector3(0.05, 0.17, 0.17), Vector3(0, 0, 2.10), crystal, Vector3(45, 0, 0))
-	_solid(arm, Vector3(0.30, 0.30, 0.06), Vector3(0, 0, 0.36), bone)
-	_solid(arm, Vector3(0.14, 0.14, 0.10), Vector3(0.34, 0, 0.66), Color(1.0, 0.92, 0.55))
-	_solid(arm, Vector3(0.14, 0.14, 0.10), Vector3(-0.34, 0, 0.66), Color(1.0, 0.92, 0.55))
+	var steel := Color(0.88, 0.93, 1.0)
+	var gold := Color(1.0, 0.76, 0.22)
+	# cazoleta dorada, guardamano y hoja fina
+	_solid(arm, Vector3(0.40, 0.40, 0.07), Vector3(0, 0, 0.66), gold)
+	_solid(arm, Vector3(0.28, 0.28, 0.08), Vector3(0, 0, 0.72), Color(1.0, 0.92, 0.55))
+	_solid(arm, Vector3(0.05, 0.05, 0.34), Vector3(0, -0.20, 0.52), gold)
+	_solid(arm, Vector3(0.78, 0.05, 0.05), Vector3(0, 0, 0.62), gold)
+	_solid(arm, Vector3(0.055, 0.075, 1.75), Vector3(0, 0, 1.62), steel)
+	_solid(arm, Vector3(0.02, 0.09, 1.55), Vector3(0, 0, 1.52), crystal)
+	_solid(arm, Vector3(0.035, 0.04, 0.22), Vector3(0, 0, 2.59), Color.WHITE)
 	_merge(arm)
 	return {"root": root, "body": body, "arm": arm, "shards": shards}
 
@@ -256,9 +277,10 @@ func _aim_now() -> Vector3:
 
 # Click izquierdo: estocada, estocada, barrido
 func attack() -> void:
-	if _flurry_left > 0 or _cine >= 0.0:
+	if _flurry_left > 0 or _cine >= 0.0 or _blocking:
 		return
 	_aim = _aim_now()
+	_origin = player.global_position
 	_combo = (_combo + 1) % 3
 	if _combo == 0:
 		_sweep(3)
@@ -276,7 +298,7 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 	var bonus := 2 if player.mage_force_time > 0.0 else 0
 	bonus += maxi(player.bullet_damage - 1, 0)
 	for e in get_tree().get_nodes_in_group("enemies"):
-		var to: Vector3 = e.global_position - player.global_position
+		var to: Vector3 = e.global_position - _origin
 		to.y = 0.0
 		var d := to.length()
 		if d > radius or not e.has_method("take_damage"):
@@ -285,23 +307,25 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 			continue
 		_spark(e.global_position)
 		e.take_damage(damage + bonus)
-	get_tree().call_group("box_manager", "hit_boxes", player.global_position, _aim, radius, min_dot, side)
+	get_tree().call_group("box_manager", "hit_boxes", _origin, _aim, radius, min_dot, side)
 
 func _stab(damage: int, offset: float) -> void:
 	_busy = 0.22
 	var side := Vector3(_aim.z, 0, -_aim.x)
-	global_position = player.global_position + _aim * 1.7 + side * (offset - 0.44)
+	var seeking := _origin.distance_to(player.global_position) > 0.1
+	global_position = (_origin if seeking else player.global_position + _aim * 1.7) + side * (offset - 0.44)
 	rotation.y = atan2(_aim.x, _aim.z)
 	_arm.rotation = Vector3.ZERO
 	_arm.position.z = -0.45
 	create_tween().tween_property(_arm, "position:z", 0.75, 0.07).set_ease(Tween.EASE_OUT)
-	_thrust_fx(player.global_position + side * offset + _aim * 0.6)
+	_thrust_fx(_origin + side * offset + _aim * 0.6)
 	_hit(7.5 if player.perks.has("knight_lance") else 6.0, 0.6, 1.2, damage)
 	SoundManager.play_hit()
 
 func _sweep(damage: int) -> void:
 	_busy = 0.34
-	global_position = player.global_position + _aim * 1.6
+	var seeking := _origin.distance_to(player.global_position) > 0.1
+	global_position = _origin if seeking else player.global_position + _aim * 1.6
 	rotation.y = atan2(_aim.x, _aim.z)
 	_arm.position.z = 0.1
 	_arm.rotation.y = 1.7
@@ -309,6 +333,84 @@ func _sweep(damage: int) -> void:
 	_sweep_arc(Color(0.80, 0.93, 1.0))
 	_hit(6.6 if player.perks.has("knight_lance") else 5.4, -0.15, 10.0, damage)
 	SoundManager.play_laser()
+
+# En la ráfaga el stand salta hacia el enemigo más cercano (hasta 14 de distancia)
+func _seek() -> void:
+	var best: Node3D = null
+	var reach := 14.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.has_method("take_damage") or ("hp" in e and e.hp <= 0):
+			continue
+		var d: float = e.global_position.distance_to(player.global_position)
+		if d < reach:
+			reach = d
+			best = e
+	_origin = player.global_position
+	_aim = _aim_now()
+	if best != null:
+		var to: Vector3 = best.global_position - player.global_position
+		to.y = 0.0
+		if to.length() > 0.5:
+			_aim = to.normalized()
+			_origin = player.global_position + _aim * maxf(0.0, to.length() - 1.9)
+
+# ---- Bloqueo y parry con la espada de esgrima ----
+func _update_block(delta: float) -> void:
+	var held: bool = Controls.is_focus() and not player.is_cinematic_frozen
+	if held and not _blocking:
+		_parry_window = 0.22
+	_blocking = held
+	_parry_window = maxf(0.0, _parry_window - delta)
+	_parry_anim = maxf(0.0, _parry_anim - delta)
+	if _blocking and _parry_anim <= 0.0:   # guardia: el stand se pone delante
+		var a := _aim_now()
+		global_position = global_position.lerp(player.global_position + a * 1.2, minf(1.0, delta * 18.0))
+		rotation.y = atan2(a.x, a.z)
+		_arm.position = Vector3(_arm.position.x, _arm.position.y, -0.2)
+		_arm.rotation = Vector3(-1.15, -0.75, 0)
+
+func _deflect(from_dir: Vector3) -> void:
+	_parry_anim = 0.24
+	_parry_window = maxf(_parry_window, 0.08)   # varias balas seguidas
+	_origin = player.global_position
+	_aim = from_dir
+	global_position = player.global_position + from_dir * 1.0
+	rotation.y = atan2(from_dir.x, from_dir.z)
+	_arm.position.z = 0.15
+	_arm.rotation = Vector3(-0.3, 1.5, 0)
+	var tw := create_tween()
+	tw.tween_property(_arm, "rotation", Vector3(-0.1, -1.4, 0), 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_spark(player.global_position + from_dir * 1.3)
+	_thrust_fx(player.global_position + from_dir * 0.8)
+
+# Devuelve el daño que sí entra
+func try_block(damage: int, bullet_dir: Vector3) -> int:
+	if not _blocking or _cine >= 0.0:
+		return damage
+	var from := -bullet_dir
+	from.y = 0.0
+	from = from.normalized() if from.length_squared() > 0.01 else _aim_now()
+	if _aim_now().dot(from) < -0.2:   # por la espalda no se puede
+		return damage
+	if _parry_window > 0.0:
+		_deflect(from)
+		player.reflect_to_nearest(player.global_position + from, from, 4 + maxi(player.bullet_damage - 1, 0))
+		SoundManager.play_upgrade()
+	else:
+		_spark(player.global_position + from * 1.2)
+		SoundManager.play_hit()
+	return 0
+
+# Parry a golpes cuerpo a cuerpo: solo en el instante justo
+func try_melee(attacker: Node) -> bool:
+	if not _blocking or _parry_window <= 0.0 or not attacker is Node3D:
+		return false
+	var from: Vector3 = attacker.global_position - player.global_position
+	from.y = 0.0
+	_deflect(from.normalized())
+	if attacker.has_method("take_damage"):
+		attacker.take_damage.call_deferred(3)
+	return true
 
 # ---- Efectos pixel art estilo Minecraft ----
 static var _sweep_tex: Texture2D = null
@@ -442,7 +544,7 @@ func _prewarm() -> void:
 # Barrido de 8 cuadros acostado frente al gatito (mismo arte que el de Diamond)
 func _sweep_arc(tint: Color) -> void:
 	var holder := _fx("sweep")
-	holder.global_position = player.global_position + Vector3(0, 1.0, 0)
+	holder.global_position = _origin + Vector3(0, 1.0, 0)
 	holder.rotation.y = atan2(_aim.x, _aim.z)
 	var mat: StandardMaterial3D = holder.get_child(0).material_override
 	mat.albedo_color = tint
@@ -631,11 +733,14 @@ func _process(delta: float) -> void:
 		if _flurry_timer <= 0.0:
 			_flurry_timer = 0.16
 			_flurry_left -= 1
-			_aim = _aim_now()
+			_seek()
 			if _flurry_left == 0:
 				_sweep(4)
 			else:
 				_stab(1, randf_range(-0.7, 0.7))
+		return
+	_update_block(delta)
+	if _blocking or _parry_anim > 0.0:
 		return
 	if _busy > 0.0:
 		return
