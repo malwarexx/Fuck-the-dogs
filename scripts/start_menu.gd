@@ -48,7 +48,7 @@ const CHAR_INFO: Dictionary = {
 		"desc": "Michi mago color chocolate. Solo ataca con las runas de su grimorio y combina hasta dos.",
 		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
 		"abilities": [
-			{"key": "CLICK DER", "title": "Dibujar runa", "desc": "Estrella, corazón, reloj de arena, corona, espiral e infinito."},
+			{"key": "CLICK DER", "title": "Dibujar runa", "desc": "Rayo/Z, arco C, cuadrado, M, círculo O y triángulo (mueve la cámara al dibujar)."},
 			{"key": "CLICK IZQ", "title": "Lanzar", "desc": "Orbes con varias cargas o un círculo que te sigue."},
 		],
 	},

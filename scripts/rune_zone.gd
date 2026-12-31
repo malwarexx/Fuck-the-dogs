@@ -82,6 +82,29 @@ func _process(delta: float) -> void:
 			cat.mage_buff("shield")
 		if "force" in buffs:
 			cat.mage_buff("force")
+	if "force" in buffs:
+		# Tormenta Felina: cae un rayo dorado sobre hasta 2 enemigos cercanos y los empuja
+		var zapped := 0
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if zapped >= 2:
+				break
+			if not is_instance_valid(e) or not e.has_method("take_damage"):
+				continue
+			if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
+				continue
+			var d_vec: Vector3 = e.global_position - global_position
+			d_vec.y = 0.0
+			if d_vec.length() <= radius + 1.8:
+				zapped += 1
+				e.take_damage(2)
+				if d_vec.length_squared() > 0.01:
+					var push: Vector3 = d_vec.normalized() * 6.5
+					if e.has_method("apply_knockback"):
+						e.apply_knockback(push)
+					elif "velocity" in e:
+						e.velocity += push
+				Bolt.burst(get_parent(), e.global_position + Vector3(0, 1.0, 0), Runes.INFO["force"]["color"], 7, 1.1)
+				SoundManager.play_hit()
 	if "ice" in buffs:
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if Vector2(e.global_position.x - global_position.x, e.global_position.z - global_position.z).length() <= radius:

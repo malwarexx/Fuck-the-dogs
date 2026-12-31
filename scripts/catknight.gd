@@ -292,8 +292,7 @@ func flurry() -> void:
 	_start_cinematic()
 
 func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
-	var bonus := 2 if player.mage_force_time > 0.0 else 0
-	bonus += maxi(player.bullet_damage - 1, 0)
+	var bonus := maxi(player.bullet_damage - 1, 0)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var to: Vector3 = e.global_position - _origin
 		to.y = 0.0
@@ -303,7 +302,10 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 		if d > 1.0 and (_aim.dot(to / d) < min_dot or (to - _aim * _aim.dot(to)).length() > side):
 			continue
 		_spark(e.global_position)
-		e.take_damage(damage + bonus)
+		var out_dmg := damage + bonus
+		if "crit_chance" in player and player.crit_chance > 0.0 and randf() < player.crit_chance:
+			out_dmg *= 2
+		e.take_damage(out_dmg)
 	get_tree().call_group("box_manager", "hit_boxes", _origin, _aim, radius, min_dot, side)
 
 func _stab(damage: int, offset: float) -> void:
@@ -320,7 +322,10 @@ func _stab(damage: int, offset: float) -> void:
 	_blur_fx(_origin + side * offset + _aim * 0.3)
 	_ghost(before.lerp(global_position, 0.55), 0.45)
 	_ghost(global_position - _aim * 0.55, 0.3)
-	_hit(7.5 if player.perks.has("knight_lance") else 6.0, 0.6, 1.2, damage)
+	var reach := 6.0
+	if player.perks.has("knight_lance"): reach += 1.5
+	if player.perks.has("melee_cleave"): reach *= 1.22
+	_hit(reach, 0.6, 1.2, damage + (1 if player.perks.has("melee_cleave") else 0))
 	SoundManager.play_hit()
 
 func _sweep(damage: int) -> void:
@@ -336,7 +341,11 @@ func _sweep(damage: int) -> void:
 		_arm.rotation.y = 0.9 - i * 1.1
 		_ghost(global_position, 0.35)
 	_arm.rotation.y = 1.7
-	_hit(6.6 if player.perks.has("knight_lance") else 5.4, -0.15, 10.0, damage)
+	var reach := 5.4
+	if player.perks.has("knight_lance"): reach += 1.2
+	if player.perks.has("melee_cleave"): reach *= 1.22
+	var sw_bonus := (1 if player.perks.has("melee_cleave") else 0) + (2 if player.perks.has("knight_royal_guard") else 0)
+	_hit(reach, -0.15, 10.0, damage + sw_bonus)
 	SoundManager.play_laser()
 
 # En la ráfaga el stand salta hacia el enemigo más cercano (hasta 14 de distancia)

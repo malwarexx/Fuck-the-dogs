@@ -17,6 +17,8 @@ var shooter: Node3D = null
 
 var homing_strength: float = 0.0
 var pierce_left: int = 0
+var player_bounces_left: int = 0
+var can_split: bool = false
 var is_crit: bool = false
 var _hit_ids: Array[int] = []
 var _pelu_charged: bool = false
@@ -646,6 +648,8 @@ func _on_body_entered(body: Node3D) -> void:
 			elif projectile_type != "hairball" and projectile_type != "crescent_wave" and not _pelu_charged and is_instance_valid(shooter) and shooter.has_method("on_cat_basic_hit"):
 				_pelu_charged = true
 				shooter.on_cat_basic_hit()
+			if can_split and randf() < 0.30:
+				_spawn_split_shards(body.global_position, body.get_instance_id())
 			body.take_damage(damage)
 			SoundManager.play_hit()
 			if pierce_left > 0:
@@ -653,4 +657,28 @@ func _on_body_entered(body: Node3D) -> void:
 			else:
 				despawn()
 		elif body.is_in_group("walls"):
+			if player_bounces_left > 0:
+				player_bounces_left -= 1
+				if absf(global_position.x) / ARENA_HALF_X > absf(global_position.z) / ARENA_HALF_Z:
+					direction.x = -direction.x
+				else:
+					direction.z = -direction.z
+				global_position += direction * 0.45
+				_orient_to_direction()
+				return
 			despawn()
+
+func _spawn_split_shards(at: Vector3, skip_id: int) -> void:
+	var p_node := get_parent()
+	if not is_instance_valid(p_node) or not is_instance_valid(shooter) or not ("bullet_scene" in shooter):
+		return
+	var shard_dmg := maxi(1, int(floor(float(damage) * 0.45)))
+	for side in [-1.0, 1.0]:
+		var s = shooter.bullet_scene.instantiate() as Bullet
+		p_node.add_child(s)
+		s.global_position = Vector3(at.x, BULLET_Y, at.z)
+		s.shooter = shooter
+		s._hit_ids.append(skip_id)
+		s.setup(direction.rotated(Vector3.UP, side * 0.56), false, speed * 1.1, shard_dmg, projectile_type, 0.0, 0, maxf(0.55, scale.x * 0.68), false, 0.75)
+		s.can_split = false
+		s.player_bounces_left = 0

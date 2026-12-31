@@ -3,43 +3,51 @@ extends RefCounted
 
 const ORDER: Array[String] = ["damage", "heal", "shield", "force", "power", "ice"]
 const INFO := {
-	"damage": {"name": "Daño", "hint": "estrella", "color": Color(1.0, 0.30, 0.25)},
-	"heal": {"name": "Curación", "hint": "corazón", "color": Color(0.35, 1.0, 0.45)},
-	"shield": {"name": "Escudo", "hint": "reloj de arena", "color": Color(0.35, 0.65, 1.0)},
-	"force": {"name": "Fuerza", "hint": "corona W", "color": Color(1.0, 0.70, 0.15)},
-	"power": {"name": "Poder", "hint": "espiral", "color": Color(0.80, 0.45, 1.0)},
-	"ice": {"name": "Hielo", "hint": "infinito", "color": Color(0.70, 0.97, 1.0)},
+	"damage": {"name": "Colmillo", "hint": "rayo / Z", "color": Color(1.0, 0.30, 0.25)},
+	"heal": {"name": "Luna", "hint": "arco C", "color": Color(0.35, 1.0, 0.45)},
+	"shield": {"name": "Égida", "hint": "cuadrado", "color": Color(0.35, 0.65, 1.0)},
+	"force": {"name": "Tormenta", "hint": "M / orejas", "color": Color(1.0, 0.72, 0.16)},
+	"power": {"name": "Orbe", "hint": "círculo O", "color": Color(0.80, 0.45, 1.0)},
+	"ice": {"name": "Cristal", "hint": "triángulo", "color": Color(0.70, 0.97, 1.0)},
 }
 const SAMPLES := 64
 
 static var _templates: Dictionary = {}
 
-# Forma ideal de cada runa, dentro de un cuadrado de 0 a 1
+# Formas súper simples de un solo trazo, pensadas para dibujar rápido moviendo la cámara
 static func shape(id: String) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	match id:
-		"damage":
-			for i in 6:
-				var a := -PI * 0.5 + i * TAU * 2.0 / 5.0
-				out.append(Vector2(0.5, 0.53) + Vector2(cos(a), sin(a)) * 0.52)
-		"heal":
-			for i in 49:
-				var t := i * TAU / 48.0
-				var x := 16.0 * pow(sin(t), 3.0)
-				var y := 13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t)
-				out.append(Vector2(0.5 + x / 34.0, 0.45 - y / 32.0))
-		"shield":
-			out = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0)])
-		"force":
-			out = PackedVector2Array([Vector2(0, 0), Vector2(0.25, 1), Vector2(0.5, 0.25), Vector2(0.75, 1), Vector2(1, 0)])
-		"power":
-			for i in 65:
-				var k := i / 64.0
-				out.append(Vector2(0.5, 0.5) + Vector2.from_angle(k * TAU * 2.25) * (0.05 + 0.47 * k))
-		"ice":
-			for i in 49:
-				var t := i * TAU / 48.0
-				out.append(Vector2(0.5 + 0.5 * cos(t), 0.5 + 0.28 * sin(2.0 * t)))
+		"damage":   # Rayo / Z simple
+			out = PackedVector2Array([
+				Vector2(0.72, 0.08), Vector2(0.24, 0.48),
+				Vector2(0.76, 0.52), Vector2(0.28, 0.92),
+			])
+		"heal":   # Luna: simple arco C
+			for i in 29:
+				var a := lerpf(-PI * 0.58, PI * 0.58, i / 28.0)
+				out.append(Vector2(0.68 - cos(a) * 0.52, 0.50 + sin(a) * 0.44))
+		"shield":   # Égida: simple cuadrado
+			out = PackedVector2Array([
+				Vector2(0.12, 0.12), Vector2(0.88, 0.12),
+				Vector2(0.88, 0.88), Vector2(0.12, 0.88),
+				Vector2(0.12, 0.12),
+			])
+		"force":   # Tormenta: simple M (orejas de michi)
+			out = PackedVector2Array([
+				Vector2(0.10, 0.86), Vector2(0.18, 0.14),
+				Vector2(0.50, 0.54), Vector2(0.82, 0.14),
+				Vector2(0.90, 0.86),
+			])
+		"power":   # Orbe: simple círculo O
+			for i in 37:
+				var a := i * TAU / 36.0
+				out.append(Vector2(0.50 + cos(a) * 0.44, 0.50 + sin(a) * 0.44))
+		"ice":   # Cristal: simple triángulo
+			out = PackedVector2Array([
+				Vector2(0.50, 0.10), Vector2(0.90, 0.88),
+				Vector2(0.10, 0.88), Vector2(0.50, 0.10),
+			])
 	return out
 
 # Puntos repartidos parejo y llevados a un cuadrado de 1x1
@@ -80,22 +88,37 @@ static func _chamfer(a: PackedVector2Array, b: PackedVector2Array) -> float:
 static func _variants(id: String) -> Array:
 	var out: Array = [shape(id)]
 	match id:
-		"damage":   # también vale dibujar solo el contorno de la estrella
-			var outline := PackedVector2Array()
-			for i in 11:
-				outline.append(Vector2(0.5, 0.53) + Vector2.from_angle(-PI * 0.5 + i * TAU / 10.0) * (0.52 if i % 2 == 0 else 0.22))
-			out.append(outline)
-		"shield":   # reloj de arena como dos triángulos
-			out.append(PackedVector2Array([Vector2(0.5, 0.5), Vector2(0, 0), Vector2(1, 0), Vector2(0.5, 0.5), Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0.5)]))
-		"force":   # corona con el pico central alto o bajo
-			for mid in [0.0, 0.55]:
-				out.append(PackedVector2Array([Vector2(0, 0), Vector2(0.25, 1), Vector2(0.5, mid), Vector2(0.75, 1), Vector2(1, 0)]))
-		"power":   # espirales de menos o más vueltas
-			for turns in [1.8, 2.8]:
-				var sp := PackedVector2Array()
-				for i in 65:
-					sp.append(Vector2(0.5, 0.5) + Vector2.from_angle(i / 64.0 * TAU * turns) * (0.05 + 0.47 * i / 64.0))
-				out.append(sp)
+		"damage":   # Rayo, Z o N
+			out.append(PackedVector2Array([Vector2(0.14, 0.16), Vector2(0.86, 0.16), Vector2(0.14, 0.84), Vector2(0.86, 0.84)]))
+			out.append(PackedVector2Array([Vector2(0.16, 0.86), Vector2(0.16, 0.14), Vector2(0.84, 0.86), Vector2(0.84, 0.14)]))
+			out.append(PackedVector2Array([Vector2(0.32, 0.06), Vector2(0.72, 0.06), Vector2(0.28, 0.48), Vector2(0.74, 0.50), Vector2(0.24, 0.94)]))
+		"heal":   # C abierta, C más cerrada o arco U
+			for lim in [0.46, 0.72]:
+				var arc := PackedVector2Array()
+				for i in 25:
+					var a := lerpf(-PI * lim, PI * lim, i / 24.0)
+					arc.append(Vector2(0.68 - cos(a) * 0.52, 0.50 + sin(a) * 0.44))
+				out.append(arc)
+			var u_arc := PackedVector2Array()
+			for i in 25:
+				var a := lerpf(0.0, PI, i / 24.0)
+				u_arc.append(Vector2(0.50 + cos(a) * 0.42, 0.18 + sin(a) * 0.68))
+			out.append(u_arc)
+		"shield":   # Cuadrado o rectángulo (acepta también un poco abierto o esquinas redondeadas)
+			out.append(PackedVector2Array([Vector2(0.12, 0.12), Vector2(0.88, 0.12), Vector2(0.88, 0.88), Vector2(0.12, 0.88)]))
+			out.append(PackedVector2Array([Vector2(0.50, 0.08), Vector2(0.88, 0.22), Vector2(0.80, 0.72), Vector2(0.50, 0.92), Vector2(0.20, 0.72), Vector2(0.12, 0.22), Vector2(0.50, 0.08)]))
+		"force":   # M, W o dos picos
+			out.append(PackedVector2Array([Vector2(0.10, 0.14), Vector2(0.22, 0.86), Vector2(0.50, 0.46), Vector2(0.78, 0.86), Vector2(0.90, 0.14)]))
+			out.append(PackedVector2Array([Vector2(0.12, 0.84), Vector2(0.20, 0.16), Vector2(0.42, 0.44), Vector2(0.58, 0.44), Vector2(0.80, 0.16), Vector2(0.88, 0.84)]))
+		"power":   # Círculo O abierto o elipse
+			var c_open := PackedVector2Array()
+			for i in 31:
+				var a := i * TAU / 36.0
+				c_open.append(Vector2(0.50 + cos(a) * 0.44, 0.50 + sin(a) * 0.44))
+			out.append(c_open)
+		"ice":   # Triángulo invertido o un poco abierto
+			out.append(PackedVector2Array([Vector2(0.50, 0.90), Vector2(0.90, 0.12), Vector2(0.10, 0.12), Vector2(0.50, 0.90)]))
+			out.append(PackedVector2Array([Vector2(0.50, 0.10), Vector2(0.90, 0.88), Vector2(0.10, 0.88)]))
 	return out
 
 static func _build_templates() -> void:
@@ -105,9 +128,8 @@ static func _build_templates() -> void:
 			var mirrored := PackedVector2Array()
 			for p in base:
 				mirrored.append(Vector2(1.0 - p.x, p.y))
-			for k in (8 if id == "power" else 1):
-				list.append(_normalize(base, k * TAU / 8.0))
-				list.append(_normalize(mirrored, k * TAU / 8.0))
+			list.append(_normalize(base, 0.0))
+			list.append(_normalize(mirrored, 0.0))
 		_templates[id] = list
 
 # Cuánto gira el trazo en total (con signo, así el temblor se cancela)
@@ -136,31 +158,30 @@ static func analyze(stroke: PackedVector2Array) -> Dictionary:
 		if i > 0:
 			length += stroke[i - 1].distance_to(stroke[i])
 	var big := maxf(box.size.x, box.size.y)
-	if big < 45.0 or length < big * 1.6:
+	if big < 34.0 or length < big * 1.22:
 		return out
 	if _templates.is_empty():
 		_build_templates()
 	var clean := _smooth(_smooth(stroke))
 	var drawn: Array = []
-	for angle in [0.0, 0.17, -0.17, 0.34, -0.34]:
+	for angle in [0.0, 0.16, -0.16, 0.32, -0.32, 0.48, -0.48]:
 		drawn.append(_normalize(clean, angle))
 	var scores := {}
 	for id in ORDER:
 		var best := 9.0
-		if id != "power" or absf(_turning(drawn[0])) > TAU * 1.3:
-			for ideal in _templates[id]:
-				for d in drawn:
-					var there := _chamfer(d, ideal)
-					if there * 0.5 >= best:
-						continue
-					best = minf(best, (there + _chamfer(ideal, d)) * 0.5)
+		for ideal in _templates[id]:
+			for d in drawn:
+				var there := _chamfer(d, ideal)
+				if there * 0.5 >= best:
+					continue
+				best = minf(best, (there + _chamfer(ideal, d)) * 0.5)
 		scores[id] = best
 	var ids := ORDER.duplicate()
 	ids.sort_custom(func(a, b): return scores[a] < scores[b])
 	out["near"] = ids[0]
 	var first: float = scores[ids[0]]
-	# claramente buena, o aceptable y muy distinta de las demás
-	if first < 0.072 or (first < 0.092 and scores[ids[1]] > first * 1.3):
+	# súper tolerante para dibujar rápido mientras giras la cámara
+	if first < 0.135 or (first < 0.165 and scores[ids[1]] > first * 1.12):
 		out["id"] = ids[0]
 	return out
 

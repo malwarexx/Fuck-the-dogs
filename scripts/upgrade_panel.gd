@@ -190,10 +190,91 @@ const ALL_UPGRADES = [
 	{"id": "catknight_o7", "for": ["catknight"], "symbol": "orbes", "category": "MOD. CATKNIGHT", "color": Color("#8fb8ff"), "tint": Color("#8fb8ff"), "tex_id": "icon_more_damage", "title": "AURA DEL STAND", "desc": "Cada 6 s dañas a los enemigos cercanos."},
 	{"id": "catknight_o8", "for": ["catknight"], "symbol": "rayo", "category": "MOD. CATKNIGHT", "color": Color("#8fb8ff"), "tint": Color("#8fb8ff"), "tex_id": "icon_more_damage", "title": "PASO DE DUELO", "desc": "Tu dash daña a los enemigos cercanos."},
 	{"id": "catknight_o9", "for": ["catknight"], "symbol": "calavera", "category": "MOD. CATKNIGHT", "color": Color("#8fb8ff"), "tint": Color("#8fb8ff"), "tex_id": "icon_more_damage", "title": "JURAMENTO FINAL", "desc": "+2 daño, pero -2 de vida máxima."},
+	# Nuevas cartas compartidas por categoría: A DISTANCIA (Gatillo, Pelu, Chocolate)
+	{"id": "ranged_velocity", "for": ["cat", "pelu", "mago"], "symbol": "flecha", "category": "MOD. A DISTANCIA", "color": Color("#6ad6ff"), "title": "BALÍSTICA ARCANA", "desc": "+30% Velocidad de proyectil y +1 Daño.\nGolpes rápidos antes de que se muevan."},
+	{"id": "ranged_ricochet", "for": ["cat", "pelu", "mago"], "symbol": "orbes", "category": "MOD. A DISTANCIA", "color": Color("#c87dff"), "title": "REBOTE INFERNAL", "desc": "Tus disparos rebotan 1 vez en las paredes.\nNingún rincón es seguro."},
+	{"id": "ranged_split", "for": ["cat", "pelu", "mago"], "symbol": "estrella", "category": "MOD. A DISTANCIA", "color": Color("#ff9c48"), "title": "ESQUIRLAS", "desc": "30% de partirse en 2 mini-disparos al impactar.\nLluvia caótica sobre la jauría."},
+	# Nuevas cartas compartidas por categoría: CUERPO A CUERPO (Negro, Diamond, Catknight)
+	{"id": "melee_cleave", "for": ["negro", "diamond", "catknight"], "symbol": "espada", "category": "MOD. CUERPO A CUERPO", "color": Color("#ff6e54"), "title": "TAJO AMPLIO", "desc": "+22% Alcance y +1 Daño cuerpo a cuerpo.\nCorta a toda la fila de un solo golpe."},
+	{"id": "melee_momentum", "for": ["negro", "diamond", "catknight"], "symbol": "bota", "category": "MOD. CUERPO A CUERPO", "color": Color("#ffd166"), "title": "INERCIA LETAL", "desc": "Cada baja recarga tu ataque y acelera 2 s.\nEncadena bajas sin detenerte."},
+	{"id": "melee_guard_counter", "for": ["negro", "diamond", "catknight"], "symbol": "escudo", "category": "MOD. CUERPO A CUERPO", "color": Color("#7ce8c8"), "title": "RIPOSTE DE ACERO", "desc": "+1 Vida máx. y onda de 4 daño al recibir golpe.\nConvierte tu defensa en castigo."},
+	# Nuevas cartas exclusivas por personaje (1 extra para cada gato)
+	{"id": "cat_bass_drop", "for": ["cat"], "symbol": "nota", "category": "MOD. GATILLO", "color": Color("#38e8ff"), "title": "BAJO SÍSMICO", "desc": "Cada baja recorta 0.35 s el dash y +1 daño cerca.\nRetumba hasta los huesos."},
+	{"id": "pelu_triple_hair", "for": ["pelu"], "symbol": "bomba", "category": "MOD. PELU", "color": Color("#ff8ac4"), "title": "BOLA DE PELO REAL", "desc": "El 3er mordisco lanza 2 ondas en abanico.\nDoble arcada, doble gloria."},
+	{"id": "negro_night_step", "for": ["negro"], "symbol": "garra", "category": "MOD. NEGRO", "color": Color("#3fdc6a"), "title": "SALTO DE GATO", "desc": "+2 Daño de onda y doble carga de Hakai por golpe.\nLa noche le pertenece."},
+	{"id": "diamond_netherite", "for": ["diamond"], "symbol": "espada", "category": "MOD. DIAMANTE", "color": Color("#6e48b8"), "title": "TEMPLE NETHERITA", "desc": "+2 Daño de espada y +2 de vida máxima.\nForjado en lo más hondo."},
+	{"id": "mago_double_ink", "for": ["mago"], "symbol": "libro", "category": "MOD. CHOCOLATE", "color": Color("#c89aff"), "title": "PLUMA DE ÉTER", "desc": "+1 Orbe extra y +15% tamaño en tus runas.\nCaligrafía devastadora."},
+	{"id": "knight_royal_guard", "for": ["catknight"], "symbol": "espada", "category": "MOD. CATKNIGHT", "color": Color("#8fb8ff"), "title": "ESTANDARTE REAL", "desc": "+2 Daño al barrido final y +15% velocidad de ataque.\nEl orgullo de la orden."},
 ]
 
 static var _icon_cache: Dictionary = {}
+static var _seen_this_run: Array[String] = []
+static var _last_offer: Array[String] = []
 @onready var cards_container: HBoxContainer = $Center/VBox/CardsContainer
+
+static func reset_run_history() -> void:
+	_seen_this_run.clear()
+	_last_offer.clear()
+	randomize()
+
+# Elige 3 mejoras SIN repetir la oferta anterior y priorizando cartas no vistas en esta partida.
+# Además intenta incluir al menos 1 carta Rara/Épica/Legendaria para que se note toda la variedad.
+static func pick_three(p) -> Array:
+	var pool: Array = build_pool(p)
+	if pool.size() <= 3:
+		return pool
+
+	var unseen: Array = []
+	for item in pool:
+		var id: String = item["id"]
+		if not (id in _seen_this_run) and not (id in _last_offer):
+			unseen.append(item)
+
+	if unseen.size() < 3:
+		# Si ya casi viste las +40 cartas del personaje, reinicia el ciclo sin repetir la última tanda
+		_seen_this_run.clear()
+		unseen.clear()
+		for item in pool:
+			if not (item["id"] in _last_offer):
+				unseen.append(item)
+		if unseen.size() < 3:
+			unseen = pool.duplicate()
+
+	var rarity := preload("res://scripts/rarity.gd")
+	var rare_pool: Array = []
+	var common_pool: Array = []
+	for item in unseen:
+		var t: Dictionary = rarity.of(item["id"])
+		if t["stars"] >= 2:
+			rare_pool.append(item)
+		else:
+			common_pool.append(item)
+
+	var picked: Array = []
+	var picked_ids: Array[String] = []
+	# Garantizar al menos 1 carta especial (Rara/Épica/Legendaria) cuando haya disponibles
+	if not rare_pool.is_empty():
+		var special := rarity.pick(rare_pool, 1)
+		if not special.is_empty():
+			picked.append(special[0])
+			picked_ids.append(special[0]["id"])
+	# Completar hasta 3 mezclando todo el resto no visto
+	var rest: Array = []
+	for item in unseen:
+		if not (item["id"] in picked_ids):
+			rest.append(item)
+	rest.shuffle()
+	while picked.size() < 3 and not rest.is_empty():
+		var chosen: Dictionary = rest.pop_back()
+		picked.append(chosen)
+		picked_ids.append(chosen["id"])
+
+	picked.shuffle()
+	_last_offer = picked_ids.duplicate()
+	for id in picked_ids:
+		if not (id in _seen_this_run):
+			_seen_this_run.append(id)
+	return picked
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -218,14 +299,12 @@ static func build_pool(p) -> Array:
 	var owned_mods: Array = p.owned_weapon_mods
 	var is_negro: bool = char_id == "negro"
 	var is_diamond: bool = char_id == "diamond"
-	var projectile_only: Array = ["faster_attack", "more_damage", "multishot", "homing_shots", "piercing_shots", "bullet_size", "crit_pact", "dash_nova"]
-	var everyone: Array = ["move_speed", "heal_and_hp", "pogo_shield"]
+	var is_ranged: bool = char_id in ["cat", "pelu", "mago"]
+	var ranged_shared: Array = ["multishot", "homing_shots", "piercing_shots", "bullet_size"]
+	var universal: Array = ["move_speed", "heal_and_hp", "pogo_shield", "vampiric_fang", "faster_attack", "more_damage", "crit_pact", "dash_nova"]
 	pool = pool.filter(func(item):
 		if item.has("for"):
 			return char_id in item["for"] and not p.perks.has(item["id"])
-		# las reliquias de disparo y de armas son solo del Gatillo Guerrero
-		if not item.has("negro") and not item.has("diamond") and not item["id"] in everyone and char_id != "cat":
-			return false
 		if item.has("diamond"):
 			# Mods de Diamond: solo con Diamond y respetando sus topes
 			if not is_diamond: return false
@@ -237,23 +316,19 @@ static func build_pool(p) -> Array:
 				"diamond_thorns": return not p._dia_thorns
 			return true
 		if item.has("negro"):
-			# Solo mostrar mods de negro cuando se juega como negro
-			# y solo una vez el double_swipe / poison
 			if not is_negro: return false
 			if item["id"] == "negro_double_swipe" and p.negro_claw_count >= 2: return false
 			if item["id"] == "negro_poison_claws" and p.negro_poison_on_hit: return false
 			return true
 		if item.has("weapon"):
-			if char_id in ["pelu", "negro", "diamond"]:
+			if char_id != "cat":
 				return false
 			return item["weapon"] == cur_w and not (item["id"] in owned_mods)
-		# Upgrades generales: excluir las de proyectil para negro
-		if is_negro and item["id"] in ["multishot", "homing_shots", "piercing_shots", "bullet_size", "crit_pact", "dash_nova"]:
-			return false
-		# Diamond es cuerpo a cuerpo: excluir mejoras exclusivas de proyectiles
-		if is_diamond and item["id"] in projectile_only:
-			return false
-		return true
+		if item["id"] in ranged_shared:
+			return is_ranged
+		if item["id"] in universal:
+			return true
+		return char_id == "cat"
 	)
 	if p.multishot_count >= 3:
 		pool = pool.filter(func(item): return item["id"] != "multishot")
@@ -267,9 +342,7 @@ func show_upgrades() -> void:
 	for child in cards_container.get_children():
 		child.queue_free()
 
-	var pool = build_pool(Main.player_ref)
-	pool.shuffle()
-	var selected_pool = pool.slice(0, 3)
+	var selected_pool = pick_three(Main.player_ref)
 
 	for i in selected_pool.size():
 		var id: String = selected_pool[i]["id"]

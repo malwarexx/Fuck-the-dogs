@@ -19,28 +19,31 @@ static func get_flash_mat() -> StandardMaterial3D:
 		_flash_mat.albedo_color = Color.WHITE
 	return _flash_mat
 
+const PREFER_PROCEDURAL_ENV: Array[String] = ["cobble", "dead_grass", "stone_wall", "limbo_marble", "bark", "wood_sign"]
+
 static func get_texture(id: String) -> ImageTexture:
 	if _tex_cache.has(id):
 		return _tex_cache[id]
-	# Intentar cargar desde disco (bakeado previamente)
-	var baked_path = "res://assets/baked/textures/%s.png" % id
-	if ResourceLoader.exists(baked_path):
-		var t = load(baked_path) as ImageTexture
-		if t != null:
-			_tex_cache[id] = t
-			return t
+	# Intentar cargar desde disco (excepto texturas de entorno mejoradas proceduralmente)
+	if not (id in PREFER_PROCEDURAL_ENV):
+		var baked_path = "res://assets/baked/textures/%s.png" % id
+		if ResourceLoader.exists(baked_path):
+			var t = load(baked_path) as ImageTexture
+			if t != null:
+				_tex_cache[id] = t
+				return t
 	# Generar proceduralmente si no existe en disco
 	var img: Image
 	match id:
-		"cobble": img = _make_cobble_img(64, 64)
-		"dead_grass": img = _make_dead_grass_img(64, 64)
-		"stone_wall": img = _make_stone_wall_img(64, 64)
-		"limbo_marble": img = _make_limbo_marble_img(64, 64)
+		"cobble": img = _make_cobble_img(128, 128)
+		"dead_grass": img = _make_dead_grass_img(128, 128)
+		"stone_wall": img = _make_stone_wall_img(128, 128)
+		"limbo_marble": img = _make_limbo_marble_img(128, 128)
 		"mandala": img = _make_mandala_img(128, 128)
 		"shadow_blob": img = _make_shadow_blob_img(32, 32)
 		"glow_blob": img = _make_glow_blob_img(32, 32)
-		"bark": img = _make_bark_img(32, 32)
-		"wood_sign": img = _make_wood_sign_img(64, 32)
+		"bark": img = _make_bark_img(64, 64)
+		"wood_sign": img = _make_wood_sign_img(128, 64)
 		"fur_cat": img = _make_gritty_fur_img(32, 32, Color(0.24, 0.21, 0.30), Color(0.11, 0.09, 0.16), 101)
 		"fur_golden": img = _make_gritty_fur_img(32, 32, Color(0.68, 0.49, 0.24), Color(0.36, 0.23, 0.10), 202)
 		"fur_dalmatian": img = _make_spotted_fur_img(32, 32, Color(0.84, 0.81, 0.75), Color(0.14, 0.12, 0.15), 303)
@@ -308,109 +311,168 @@ static func _make_cobble_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1337
-	# Mortero oscuro
-	img.fill(Color(0.08, 0.08, 0.10))
-	var rows = 4
-	var rh : int = h / rows
+	var n_macro = FastNoiseLite.new(); n_macro.seed = 133; n_macro.frequency = 0.045; n_macro.fractal_octaves = 3
+	# Mortero oscuro profundo con variación de humedad
+	for iy in range(h):
+		for ix in range(w):
+			var mo := 0.065 + n_macro.get_noise_2d(ix, iy) * 0.025
+			img.set_pixel(ix, iy, Color(mo * 0.9, mo * 0.95, mo * 1.15))
+
+	var rows = 6
+	var rh: int = int(ceil(float(h) / float(rows)))
 	for r in range(rows):
-		var offset = (w / 4) if (r % 2 == 1) else 0
-		var cols = 4
-		var cw : int = w / cols
+		var cols = 4 if r % 2 == 0 else 5
+		var cw: int = int(ceil(float(w) / float(cols)))
+		var offset = (cw / 2) if (r % 2 == 1) else 0
 		for c in range(-1, cols + 1):
-			var x0 = c * cw + offset + 1
-			var y0 = r * rh + 1
-			var base = rng.randf_range(0.24, 0.35)
-			var tint_b = rng.randf_range(0.0, 0.06)
-			var moss = rng.randf() < 0.32
-			var stone_col = Color(base * 0.94, base * 0.94, base + tint_b)
-			if moss:
-				stone_col = stone_col.lerp(Color(0.14, 0.26, 0.17), rng.randf_range(0.28, 0.55))
-			for iy in range(y0, y0 + rh - 2):
-				for ix in range(x0, x0 + cw - 2):
-					var px = posmod(ix, w)
-					var py = posmod(iy, h)
-					var grain = rng.randf_range(-0.03, 0.03)
-					var edge = (iy == y0 or ix == x0)
-					var dark_edge = (iy == y0 + rh - 3 or ix == x0 + cw - 3)
-					var c_out = stone_col
-					if edge:
-						c_out = stone_col.lightened(0.08)
-					elif dark_edge:
-						c_out = stone_col.darkened(0.2)
-					c_out = Color(clampf(c_out.r + grain, 0, 1), clampf(c_out.g + grain, 0, 1), clampf(c_out.b + grain, 0, 1))
-					img.set_pixel(px, py, c_out)
+			var x0 = c * cw + offset + 2
+			var y0 = r * rh + 2
+			var bw = cw - 3
+			var bh = rh - 3
+			var base = rng.randf_range(0.20, 0.34)
+			var cool = rng.randf_range(-0.02, 0.06)
+			var moss_amt = rng.randf_range(0.25, 0.65) if rng.randf() < 0.42 else 0.0
+			var crack_hit = rng.randf() < 0.38
+			var crack_x = rng.randi_range(3, maxi(4, bw - 4))
+			var stone_col = Color(base * 0.93, base * 0.94, base + cool)
+			if moss_amt > 0.0:
+				stone_col = stone_col.lerp(Color(0.11, 0.25, 0.14), moss_amt)
+			for dy in range(bh):
+				for dx in range(bw):
+					var px = posmod(x0 + dx, w)
+					var py = posmod(y0 + dy, h)
+					# Esquinas sutilmente gastadas
+					if (dx == 0 or dx == bw - 1) and (dy == 0 or dy == bh - 1):
+						continue
+					var macro = n_macro.get_noise_2d(px, py) * 0.06
+					var grain = rng.randf_range(-0.028, 0.028)
+					var out = stone_col
+					# Bisel superior-izquierdo iluminado / inferior-derecho sombreado
+					if dy <= 1 or dx == 0:
+						out = out.lightened(0.14)
+					elif dy >= bh - 2 or dx == bw - 1:
+						out = out.darkened(0.28)
+					# Grieta orgánica dentro del adoquín
+					if crack_hit and absi(dx - (crack_x + int(sin(dy * 0.7) * 2.0))) == 0 and dy > 1 and dy < bh - 2:
+						out = out.darkened(0.45)
+					# Musgo pegado a las juntas
+					if (dy == 0 or dy == bh - 1) and rng.randf() < 0.24:
+						out = out.lerp(Color(0.12, 0.28, 0.13), 0.62)
+					out = Color(clampf(out.r + macro + grain, 0, 1), clampf(out.g + macro + grain, 0, 1), clampf(out.b + macro + grain, 0, 1))
+					img.set_pixel(px, py, out)
 	return img
 
 static func _make_dead_grass_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 4201
-	img.fill(Color(0.08, 0.11, 0.09))
+	var n_patch = FastNoiseLite.new(); n_patch.seed = 420; n_patch.frequency = 0.055; n_patch.fractal_octaves = 3
 	for iy in range(h):
 		for ix in range(w):
-			var n = rng.randf()
-			if n < 0.24:
-				img.set_pixel(ix, iy, Color(0.11, 0.16, 0.11))
-			elif n < 0.42:
-				img.set_pixel(ix, iy, Color(0.06, 0.08, 0.07))
-			elif n < 0.50:
-				img.set_pixel(ix, iy, Color(0.15, 0.13, 0.10))
+			var p = n_patch.get_noise_2d(ix, iy)
+			var c = Color(0.08, 0.13, 0.09)
+			if p > 0.18:
+				c = Color(0.12, 0.21, 0.11)
+			elif p < -0.18:
+				c = Color(0.06, 0.07, 0.06)   # parches de tierra húmeda
+			var g = rng.randf_range(-0.025, 0.025)
+			img.set_pixel(ix, iy, Color(clampf(c.r + g, 0, 1), clampf(c.g + g, 0, 1), clampf(c.b + g, 0, 1)))
+	# Briznas verticales/inclinadas + pequeñas piedras y hojas secas
+	for i in range(420):
+		var bx = rng.randi_range(0, w - 1)
+		var by = rng.randi_range(0, h - 1)
+		var bh = rng.randi_range(2, 5)
+		var blade_c = Color(0.14, 0.24, 0.12) if rng.randf() < 0.7 else Color(0.22, 0.20, 0.11)
+		for k in range(bh):
+			img.set_pixel(posmod(bx + (1 if k > 2 and i % 2 == 0 else 0), w), posmod(by - k, h), blade_c.lightened(k * 0.06))
+	for i in range(28):
+		var px = rng.randi_range(0, w - 1)
+		var py = rng.randi_range(0, h - 1)
+		var col = Color(0.22, 0.22, 0.26) if rng.randf() < 0.65 else Color(0.28, 0.19, 0.11)
+		img.set_pixel(px, py, col)
+		img.set_pixel(posmod(px + 1, w), py, col.darkened(0.2))
 	return img
 
 static func _make_stone_wall_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 9001
-	img.fill(Color(0.07, 0.06, 0.09))
-	var rows = 4
-	var rh : int = h / rows
+	var n_weath = FastNoiseLite.new(); n_weath.seed = 901; n_weath.frequency = 0.05; n_weath.fractal_octaves = 3
+	# Fondo de mortero oscuro
+	img.fill(Color(0.05, 0.045, 0.07))
+	var rows = 6
+	var rh: int = int(ceil(float(h) / float(rows)))
 	for r in range(rows):
-		var offset = (w / 3) if (r % 2 == 1) else 0
-		var cw : int = w / 2
-		for c in range(-1, 3):
-			var x0 = c * cw + offset + 1
-			var y0 = r * rh + 1
-			var b = rng.randf_range(0.17, 0.26)
-			var col = Color(b * 0.95, b * 0.92, b * 1.06)
-			for iy in range(y0, y0 + rh - 2):
-				for ix in range(x0, x0 + cw - 2):
-					var px = posmod(ix, w)
-					var py = posmod(iy, h)
-					var g = rng.randf_range(-0.035, 0.035)
+		var cols = 3 if r % 2 == 0 else 4
+		var cw: int = int(ceil(float(w) / float(cols)))
+		var offset = (cw / 2) if (r % 2 == 1) else 0
+		for c in range(-1, cols + 1):
+			var x0 = c * cw + offset + 2
+			var y0 = r * rh + 2
+			var bw = cw - 3
+			var bh = rh - 3
+			var b = rng.randf_range(0.16, 0.28)
+			var col = Color(b * 0.94, b * 0.91, b * 1.10)
+			var cracked = rng.randf() < 0.45
+			var cx = rng.randi_range(4, maxi(5, bw - 5))
+			for dy in range(bh):
+				for dx in range(bw):
+					var px = posmod(x0 + dx, w)
+					var py = posmod(y0 + dy, h)
+					var g = rng.randf_range(-0.025, 0.025) + n_weath.get_noise_2d(px, py) * 0.05
 					var out = col
-					if iy == y0:
-						out = col.lightened(0.10)
-					elif iy == y0 + rh - 3:
-						out = col.darkened(0.28)
+					if dy <= 1 or dx == 0:
+						out = col.lightened(0.14)
+					elif dy >= bh - 2 or dx == bw - 1:
+						out = col.darkened(0.32)
+					if cracked and absi(dx - (cx + int(cos(dy * 0.8) * 2.0))) == 0 and dy > 1 and dy < bh - 2:
+						out = out.darkened(0.45)
+					# Oscurecimiento por humedad cerca de la base
+					var damp = clampf(float(py) / float(h) - 0.55, 0.0, 0.45)
+					out = out.darkened(damp * 0.42)
 					img.set_pixel(px, py, Color(clampf(out.r + g, 0, 1), clampf(out.g + g, 0, 1), clampf(out.b + g, 0, 1)))
-	# Tira de musgo oscuro abajo
+	# Hiedra y musgo trepando desde la base y goteando desde arriba
 	for ix in range(w):
-		var mh = rng.randi_range(2, 10)
+		var mh = rng.randi_range(6, 22)
 		for iy in range(h - mh, h):
-			img.set_pixel(ix, iy, Color(0.08, 0.14, 0.09).lerp(img.get_pixel(ix, iy), 0.35))
+			var k = float(iy - (h - mh)) / maxf(1.0, float(mh))
+			img.set_pixel(ix, iy, img.get_pixel(ix, iy).lerp(Color(0.08, 0.19, 0.10), clampf(k * 0.72, 0.0, 0.72)))
+		if rng.randf() < 0.28:
+			var top_d = rng.randi_range(4, 16)
+			for iy in range(top_d):
+				img.set_pixel(ix, iy, img.get_pixel(ix, iy).lerp(Color(0.07, 0.16, 0.09), 0.52))
 	return img
 
 static func _make_limbo_marble_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 7777
-	img.fill(Color(0.14, 0.11, 0.13))
-	# Losas de mármol oscuro/marfil sucio con juntas doradas apagadas
-	var tile : int = w / 2
+	var n_vein = FastNoiseLite.new(); n_vein.seed = 777; n_vein.frequency = 0.04; n_vein.fractal_octaves = 4
+	img.fill(Color(0.14, 0.10, 0.12))
+	var tile: int = w / 2
 	for ty in range(2):
 		for tx in range(2):
-			var shade = rng.randf_range(0.18, 0.26)
-			var base = Color(shade * 1.08, shade * 0.96, shade * 0.92)
-			for iy in range(ty * tile + 1, (ty + 1) * tile - 1):
-				for ix in range(tx * tile + 1, (tx + 1) * tile - 1):
-					var vein = sin((ix + iy) * 0.25) * 0.025 + rng.randf_range(-0.02, 0.02)
-					img.set_pixel(ix, iy, Color(clampf(base.r + vein, 0, 1), clampf(base.g + vein, 0, 1), clampf(base.b + vein, 0, 1)))
-	# Borde dorado tenue
+			var shade = rng.randf_range(0.19, 0.29)
+			var base = Color(shade * 1.12, shade * 0.96, shade * 0.90)
+			for iy in range(ty * tile + 2, (ty + 1) * tile - 2):
+				for ix in range(tx * tile + 2, (tx + 1) * tile - 2):
+					var v_raw = n_vein.get_noise_2d(ix, iy)
+					var vein_line = 1.0 - clampf(absf(sin((ix + iy) * 0.09 + v_raw * 5.0)), 0.0, 1.0)
+					var c = base.darkened(v_raw * 0.18).lerp(Color(0.46, 0.36, 0.24), pow(vein_line, 8.0) * 0.55)
+					if iy == ty * tile + 2 or ix == tx * tile + 2:
+						c = c.lightened(0.14)
+					elif iy == (ty + 1) * tile - 3 or ix == (tx + 1) * tile - 3:
+						c = c.darkened(0.28)
+					img.set_pixel(ix, iy, c)
+	# Filigranas doradas en las juntas de mármol
 	for i in range(w):
-		img.set_pixel(i, 0, Color(0.55, 0.42, 0.16))
-		img.set_pixel(0, i, Color(0.55, 0.42, 0.16))
-		img.set_pixel(i, tile, Color(0.42, 0.32, 0.14))
-		img.set_pixel(tile, i, Color(0.42, 0.32, 0.14))
+		var gold_main = Color(0.72, 0.54, 0.20)
+		var gold_dim = Color(0.48, 0.36, 0.14)
+		for off in [0, 1]:
+			img.set_pixel(i, off, gold_main if off == 0 else gold_dim)
+			img.set_pixel(off, i, gold_main if off == 0 else gold_dim)
+			img.set_pixel(i, tile + off - 1, gold_main if off == 0 else gold_dim)
+			img.set_pixel(tile + off - 1, i, gold_main if off == 0 else gold_dim)
 	return img
 
 static func _make_mandala_img(w: int, h: int) -> Image:
@@ -469,27 +531,37 @@ static func _make_bark_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2024
+	var n_ridge = FastNoiseLite.new(); n_ridge.seed = 202; n_ridge.frequency = 0.12; n_ridge.fractal_octaves = 3
 	for iy in range(h):
 		for ix in range(w):
-			var stripe = sin(ix * 0.9) * 0.03 + rng.randf_range(-0.02, 0.02)
-			img.set_pixel(ix, iy, Color(0.14 + stripe, 0.11 + stripe * 0.8, 0.10 + stripe * 0.6))
+			var ridge = sin(ix * 0.55 + n_ridge.get_noise_2d(ix, iy) * 4.5) * 0.055
+			var g = rng.randf_range(-0.02, 0.02)
+			var c = Color(clampf(0.16 + ridge + g, 0, 1), clampf(0.11 + ridge * 0.8 + g, 0, 1), clampf(0.09 + ridge * 0.6 + g, 0, 1))
+			if ridge < -0.032:
+				c = c.darkened(0.35)
+			elif rng.randf() < 0.04 and iy > h / 2:
+				c = c.lerp(Color(0.10, 0.22, 0.11), 0.55)
+			img.set_pixel(ix, iy, c)
 	return img
 
 static func _make_wood_sign_img(w: int, h: int) -> Image:
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 8080
+	var plank_h: int = maxi(4, h / 4)
 	for iy in range(h):
+		var seam = ((iy % plank_h) == 0)
+		var shade = -0.02 if ((iy / plank_h) % 2 == 0) else 0.025
 		for ix in range(w):
-			var plank = ((iy % 8) == 0)
-			var g = rng.randf_range(-0.02, 0.02)
-			var c = Color(0.18 + g, 0.11 + g * 0.5, 0.07) if plank else Color(0.28 + g, 0.18 + g * 0.7, 0.10)
+			var grain = sin(ix * 0.16 + sin(iy * 0.4) * 2.0) * 0.028 + rng.randf_range(-0.018, 0.018)
+			var c = Color(0.11, 0.065, 0.04) if seam else Color(clampf(0.28 + shade + grain, 0, 1), clampf(0.17 + shade * 0.6 + grain * 0.7, 0, 1), clampf(0.10 + grain * 0.4, 0, 1))
 			img.set_pixel(ix, iy, c)
-	# Franja roja de alerta arriba (guiño a "CUIDADO CON EL PERRO")
-	for iy in range(3, h - 3):
-		for ix in range(4, w - 4):
-			if (iy == 4 or iy == h - 5 or ix == 5 or ix == w - 6):
-				img.set_pixel(ix, iy, Color(0.75, 0.12, 0.15))
+	# Marco metálico remachado y borde carmesí envejecido
+	for iy in range(4, h - 4):
+		for ix in range(6, w - 6):
+			var on_border = (iy <= 6 or iy >= h - 7 or ix <= 8 or ix >= w - 9)
+			if on_border:
+				img.set_pixel(ix, iy, Color(0.72, 0.12, 0.16) if (ix + iy) % 3 != 0 else Color(0.50, 0.08, 0.11))
 	return img
 
 # ==============================================================================

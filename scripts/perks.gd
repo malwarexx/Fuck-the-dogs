@@ -126,6 +126,10 @@ const EXTRA := {
 	"knight_duel": ["near", 1],
 	"knight_crit": ["crit", 0.22],
 	"knight_charge": ["kch", 2],
+	"melee_guard_counter": ["thorns", 4],
+	"cat_bass_drop": ["near", 1],
+	"diamond_netherite": ["hp", 2],
+	"knight_royal_guard": ["rate", 0.85],
 }
 
 static func total(perks: Dictionary, kind: String) -> float:

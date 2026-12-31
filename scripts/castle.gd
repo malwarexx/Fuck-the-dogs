@@ -1,12 +1,12 @@
 extends RefCounted
-# Castillo 3D lejano sobre un peñasco. Geometría real (tiene paralaje y volumen),
-# con la luz de la luna pintada en los vértices y ventanas encendidas.
+# Castillo 3D colossal sobre un peñasco en la lejanía:
+# silueta sombría imponente recortada contra el cielo lunar, con ventanas tenues.
 
-const MOONLIGHT := Vector3(-0.55, 0.60, 0.58)   # de dónde le pega la luz
+const MOONLIGHT := Vector3(-0.55, 0.60, 0.58)   # de dónde le pega la luz de borde
 
 static var _mesh: ArrayMesh = null
 
-# Añade una pieza pintando cada cara según hacia dónde mira y su altura
+# Añade una pieza como silueta oscura con un levísimo borde lunar
 static func _add(st: SurfaceTool, prim: PrimitiveMesh, xf: Transform3D, color: Color, glow: bool = false) -> void:
 	var a := prim.get_mesh_arrays()
 	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -18,10 +18,12 @@ static func _add(st: SurfaceTool, prim: PrimitiveMesh, xf: Transform3D, color: C
 		var c := color
 		if not glow:
 			var n: Vector3 = (xf.basis * normals[i]).normalized()
-			var lit := 0.48 + 0.75 * maxf(0.0, n.dot(light))
-			c = Color(color.r * lit, color.g * lit, color.b * lit)
-			# bruma azul en la base: da sensación de distancia
-			c = c.lerp(Color(0.07, 0.10, 0.27), clampf(0.55 - p.y / 30.0, 0.0, 0.55))
+			var rim := maxf(0.0, n.dot(light))
+			# cuerpo en sombra profunda (silueta gótica) con ligero tinte azulado en la arista lunar
+			var dark := Color(0.014, 0.015, 0.036)
+			var edge := Color(0.075, 0.095, 0.19)
+			c = dark.lerp(edge, rim * 0.55)
+			c = c.lerp(Color(0.03, 0.045, 0.12), clampf(0.35 - p.y / 48.0, 0.0, 0.35))
 		st.set_color(c)
 		st.add_vertex(p)
 
@@ -40,7 +42,7 @@ static func _cyl(st: SurfaceTool, bottom: float, top: float, h: float, pos: Vect
 	_add(st, m, Transform3D(Basis(), pos), color)
 
 static func _window(st: SurfaceTool, pos: Vector3, h: float = 1.1) -> void:
-	_box(st, Vector3(0.55, h, 0.2), pos, Color(1.0, 0.70, 0.28), true)
+	_box(st, Vector3(0.55, h, 0.2), pos, Color(0.95, 0.58, 0.20), true)
 
 # Torre redonda con cornisa, almenas, tejado puntiagudo, aguja y ventanas
 static func _tower(st: SurfaceTool, at: Vector3, radius: float, height: float) -> void:
@@ -106,18 +108,19 @@ static func _build_mesh() -> ArrayMesh:
 		for side in [-1.0, 1.0]:
 			_tower(castle, Vector3(side * w * 0.5, y, -3.0 + w * 0.3), 1.1, h + 1.0)
 	_cyl(castle, 5.4, 0.0, 13.0, Vector3(0, 35.8, -3.0), Color(0.20, 0.17, 0.45), 4)
-	# torres grandes, desiguales para que la silueta impresione
-	_tower(castle, Vector3(-20.0, 0, 8.0), 3.0, 15.0)
-	_tower(castle, Vector3(20.0, 0, 8.0), 3.0, 18.0)
-	_tower(castle, Vector3(-13.0, 0, -8.0), 2.5, 24.0)
-	_tower(castle, Vector3(14.0, 0, -9.0), 2.2, 30.0)
-	_tower(castle, Vector3(-4.0, 0, 9.0), 1.6, 12.0)
-	_tower(castle, Vector3(4.0, 0, 9.0), 1.6, 12.0)
+	# torres grandes, desiguales y agujas altísimas para una silueta imponente
+	_tower(castle, Vector3(-21.0, 0, 8.0), 3.4, 18.0)
+	_tower(castle, Vector3(21.0, 0, 8.0), 3.4, 22.0)
+	_tower(castle, Vector3(-13.5, 0, -8.0), 2.8, 30.0)
+	_tower(castle, Vector3(14.5, 0, -9.0), 2.6, 37.0)
+	_tower(castle, Vector3(-4.0, 0, 9.0), 1.8, 15.0)
+	_tower(castle, Vector3(4.0, 0, 9.0), 1.8, 15.0)
+	_cyl(castle, 2.2, 0.0, 14.0, Vector3(0, 44.0, -3.0), Color(0.015, 0.015, 0.04), 4)
 	st.append_from(castle.commit(), 0, Transform3D(Basis(), Vector3(0, 9.0, 0)))
 	_mesh = st.commit()
 	return _mesh
 
-static func make(pos: Vector3) -> MeshInstance3D:
+static func make(pos: Vector3, scale_factor: float = 2.4) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _build_mesh()
 	var m := StandardMaterial3D.new()
@@ -128,5 +131,6 @@ static func make(pos: Vector3) -> MeshInstance3D:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
+	mi.scale = Vector3.ONE * scale_factor
 	mi.rotation.y = atan2(-pos.x, -pos.z)   # el portón mira hacia el patio
 	return mi

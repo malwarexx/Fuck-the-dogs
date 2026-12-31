@@ -55,43 +55,70 @@ static func build_rig() -> Dictionary:
 	for s in [Vector3(-0.17, 0.34, 0.145), Vector3(0.15, 0.02, 0.145), Vector3(0.20, 0.30, 0.05), Vector3(-0.20, 0.08, -0.05), Vector3(0.08, 0.28, -0.145), Vector3(-0.08, 0.06, -0.145)]:
 		_box(body, Vector3(0.09, 0.08, 0.04) if absf(s.z) > 0.1 else Vector3(0.04, 0.08, 0.10), s, spot)
 
-	# cabeza grande
-	_box(body, Vector3(0.60, 0.46, 0.44), Vector3(0, 0.70, 0.02), fur)
-	_box(body, Vector3(0.32, 0.17, 0.08), Vector3(0, 0.56, 0.25), cream)
-	_box(body, Vector3(0.09, 0.06, 0.04), Vector3(0, 0.62, 0.30), pink)
+	# cabeza grande en su propio pivote para poder inclinarla y sacudirla
+	var head = _pivot(body, Vector3(0, 0.70, 0.02))
+	_box(head, Vector3(0.60, 0.46, 0.44), Vector3(0, 0, 0), fur)
+	_box(head, Vector3(0.32, 0.17, 0.08), Vector3(0, -0.14, 0.23), cream)
+	_box(head, Vector3(0.09, 0.06, 0.04), Vector3(0, -0.08, 0.28), pink)
+	var ear_l = _pivot(head, Vector3(-0.26, 0.10, -0.02))
+	var ear_r = _pivot(head, Vector3(0.26, 0.10, -0.02))
 	for side in [-1.0, 1.0]:
-		# orejotas triangulares hacia los lados
-		_cone(body, 0.19, 0.0, 0.46, Vector3(side * 0.44, 0.84, 0.0), fur, Vector3(0, 0, -68.0 * side), 4)
-		_cone(body, 0.11, 0.0, 0.32, Vector3(side * 0.42, 0.83, 0.07), pink, Vector3(0, 0, -68.0 * side), 4)
+		# orejotas triangulares hacia los lados (con pivote propio)
+		var ear_piv: Node3D = ear_l if side < 0.0 else ear_r
+		_cone(ear_piv, 0.19, 0.0, 0.46, Vector3(side * 0.18, 0.04, 0.0), fur, Vector3(0, 0, -68.0 * side), 4)
+		_cone(ear_piv, 0.11, 0.0, 0.32, Vector3(side * 0.16, 0.03, 0.07), pink, Vector3(0, 0, -68.0 * side), 4)
 		for k in 2:
-			_box(body, Vector3(0.13, 0.012, 0.012), Vector3(side * 0.24, 0.55 - k * 0.05, 0.29), white, Vector3(0, 0, side * (8.0 - k * 16.0)))
-	var eyes = _box(body, Vector3(0.15, 0.16, 0.04), Vector3(-0.145, 0.73, 0.245), black)
-	_box(body, Vector3(0.15, 0.16, 0.04), Vector3(0.145, 0.73, 0.245), black)
+			_box(head, Vector3(0.13, 0.012, 0.012), Vector3(side * 0.24, -0.15 - k * 0.05, 0.27), white, Vector3(0, 0, side * (8.0 - k * 16.0)))
+	var eyes = _box(head, Vector3(0.15, 0.16, 0.04), Vector3(-0.145, 0.03, 0.225), black)
+	_box(head, Vector3(0.15, 0.16, 0.04), Vector3(0.145, 0.03, 0.225), black)
 	for side in [-1.0, 1.0]:
-		_box(body, Vector3(0.045, 0.05, 0.02), Vector3(side * 0.145 - 0.03, 0.77, 0.272), white)
-	for s in [Vector3(0, 0.88, 0.245), Vector3(-0.09, 0.86, 0.245), Vector3(0.09, 0.86, 0.245), Vector3(0.305, 0.66, 0.05), Vector3(-0.305, 0.76, -0.05), Vector3(0.12, 0.76, -0.205), Vector3(-0.14, 0.62, -0.205)]:
-		_box(body, Vector3(0.05, 0.09, 0.03) if absf(s.x) < 0.3 else Vector3(0.03, 0.09, 0.09), s, spot)
+		_box(head, Vector3(0.045, 0.05, 0.02), Vector3(side * 0.145 - 0.03, 0.07, 0.252), white)
+	# brillo arcano en los ojos (se enciende al dibujar o lanzar runas)
+	var eye_glow_mat = PS2Materials.make_unshaded(Color(0.76, 0.46, 1.0, 0.0), true)
+	var eye_glow_l = _box(head, Vector3(0.11, 0.12, 0.018), Vector3(-0.145, 0.03, 0.248), eye_glow_mat)
+	var eye_glow_r = _box(head, Vector3(0.11, 0.12, 0.018), Vector3(0.145, 0.03, 0.248), eye_glow_mat)
+	eye_glow_l.visible = false
+	eye_glow_r.visible = false
+	for s in [Vector3(0, 0.18, 0.225), Vector3(-0.09, 0.16, 0.225), Vector3(0.09, 0.16, 0.225), Vector3(0.305, -0.04, 0.03), Vector3(-0.305, 0.06, -0.07), Vector3(0.12, 0.06, -0.225), Vector3(-0.14, -0.08, -0.225)]:
+		_box(head, Vector3(0.05, 0.09, 0.03) if absf(s.x) < 0.3 else Vector3(0.03, 0.09, 0.09), s, spot)
 
-	# sombrero de mago
-	_cone(body, 0.42, 0.42, 0.04, Vector3(0, 0.95, 0), purple)
-	_cone(body, 0.27, 0.11, 0.30, Vector3(0, 1.11, -0.01), purple)
-	_cone(body, 0.11, 0.0, 0.26, Vector3(0.04, 1.36, -0.03), purple, Vector3(0, 0, -18))
-	_cone(body, 0.275, 0.262, 0.07, Vector3(0, 1.00, -0.01), gold)
-	_box(body, Vector3(0.09, 0.09, 0.03), Vector3(0, 1.13, 0.19), gold, Vector3(0, 0, 45))
+	# sombrero de mago en pivote propio para rebotar e inclinarse
+	var hat = _pivot(head, Vector3(0, 0.25, -0.02))
+	_cone(hat, 0.42, 0.42, 0.04, Vector3(0, 0.0, 0), purple)
+	_cone(hat, 0.27, 0.11, 0.30, Vector3(0, 0.16, -0.01), purple)
+	_cone(hat, 0.11, 0.0, 0.26, Vector3(0.04, 0.41, -0.03), purple, Vector3(0, 0, -18))
+	_cone(hat, 0.275, 0.262, 0.07, Vector3(0, 0.05, -0.01), gold)
+	_box(hat, Vector3(0.09, 0.09, 0.03), Vector3(0, 0.18, 0.19), gold, Vector3(0, 0, 45))
 
-	# brazos (el izquierdo sostiene el libro)
+	# aura arcana flotando detrás de la espalda (visible al dibujar / tener runa cargada)
+	var halo = _pivot(body, Vector3(0, 0.56, -0.34))
+	var halo_mat = PS2Materials.make_unshaded(Color(0.76, 0.45, 1.0, 0.85), true)
+	for i in 4:
+		var a := i * TAU * 0.25
+		_box(halo, Vector3(0.11, 0.11, 0.04), Vector3(cos(a) * 0.52, sin(a) * 0.52, 0), halo_mat, Vector3(0, 0, 45))
+	halo.visible = false
+
+	# brazos (el izquierdo estabiliza el libro y el derecho traza la runa en el aire)
 	var arm_l = _pivot(body, Vector3(-0.26, 0.42, 0))
 	var arm_r = _pivot(body, Vector3(0.26, 0.42, 0))
 	for arm in [arm_l, arm_r]:
 		_box(arm, Vector3(0.12, 0.34, 0.13), Vector3(0, -0.15, 0), fur)
 		_box(arm, Vector3(0.13, 0.04, 0.14), Vector3(0, -0.12, 0), spot)
 		_box(arm, Vector3(0.14, 0.09, 0.15), Vector3(0, -0.34, 0.01), cream)
+	# gema mágica en la punta de la patita derecha (brilla al dibujar)
+	var paw_glow_mat = PS2Materials.make_unshaded(Color(0.85, 0.55, 1.0, 0.9), true)
+	var paw_glow = _box(arm_r, Vector3(0.11, 0.11, 0.11), Vector3(0, -0.40, 0.06), paw_glow_mat, Vector3(45, 45, 0))
+	paw_glow.visible = false
+
 	var book = _pivot(body, Vector3(-0.55, 0.45, 0.15))   # flota a su lado
 	book.rotation_degrees = Vector3(-35, 0, 0)
+	var book_l = _pivot(book, Vector3(0, 0, 0))
+	var book_r = _pivot(book, Vector3(0, 0, 0))
 	for side in [-1.0, 1.0]:
-		_box(book, Vector3(0.19, 0.045, 0.27), Vector3(side * 0.095, 0, 0), purple, Vector3(0, 0, side * 14.0))
-		_box(book, Vector3(0.16, 0.02, 0.23), Vector3(side * 0.09, 0.035, 0), white, Vector3(0, 0, side * 14.0))
-	_box(book, Vector3(0.05, 0.02, 0.05), Vector3(0.09, 0.075, 0.02), gold, Vector3(0, 45, 14))
+		var bp: Node3D = book_l if side < 0.0 else book_r
+		_box(bp, Vector3(0.19, 0.045, 0.27), Vector3(side * 0.095, 0, 0), purple, Vector3(0, 0, side * 14.0))
+		_box(bp, Vector3(0.16, 0.02, 0.23), Vector3(side * 0.09, 0.035, 0), white, Vector3(0, 0, side * 14.0))
+	_box(book_r, Vector3(0.05, 0.02, 0.05), Vector3(0.09, 0.075, 0.02), gold, Vector3(0, 45, 14))
 
 	# patas
 	var leg_l = _pivot(root, Vector3(-0.11, 0.62, 0))
@@ -110,7 +137,11 @@ static func build_rig() -> Dictionary:
 	var cape2 = _pivot(cape, Vector3.ZERO)
 	var cape3 = _pivot(cape2, Vector3.ZERO)
 	return {
-		"book": book,
+		"book": book, "book_l": book_l, "book_r": book_r,
+		"head": head, "ear_l": ear_l, "ear_r": ear_r, "hat": hat,
+		"halo": halo, "halo_mat": halo_mat,
+		"eye_glow_l": eye_glow_l, "eye_glow_r": eye_glow_r, "eye_glow_mat": eye_glow_mat,
+		"paw_glow": paw_glow, "paw_glow_mat": paw_glow_mat,
 		"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape, "cape_s2": cape2, "cape_s3": cape3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes,

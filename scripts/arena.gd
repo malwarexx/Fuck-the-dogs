@@ -12,7 +12,8 @@ class_name Arena
 const HALF_X: float = 31.0
 const HALF_Z: float = 20.0
 const DOOR_WIDTH: float = 4.4
-const WALL_HEIGHT: float = 4.4
+const WALL_HEIGHT: float = 9.2
+const DOOR_HEIGHT: float = 3.8
 const WALL_THICK: float = 1.4
 const LOW_WALL_SOUTH: float = WALL_HEIGHT   # con la cámara al hombro las cuatro paredes son altas
 
@@ -119,10 +120,10 @@ func _setup_environment() -> void:
 
 func _setup_collision_walls() -> void:
 	var wall_defs = [
-		{"pos": Vector3(0.0, 2.2, -(HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, 4.4, 1.4)},
-		{"pos": Vector3(0.0, 2.2, (HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, 4.4, 1.4)},
-		{"pos": Vector3(-(HALF_X + 0.8), 2.2, 0.0), "size": Vector3(1.4, 4.4, HALF_Z * 2.0 + 3.2)},
-		{"pos": Vector3((HALF_X + 0.8), 2.2, 0.0), "size": Vector3(1.4, 4.4, HALF_Z * 2.0 + 3.2)},
+		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, -(HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
+		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, (HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
+		{"pos": Vector3(-(HALF_X + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, HALF_Z * 2.0 + 3.2)},
+		{"pos": Vector3((HALF_X + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, HALF_Z * 2.0 + 3.2)},
 		# Tope invisible sobre los muros para que nada salte fuera de la sala
 		{"pos": Vector3(0.0, 4.4, 0.0), "size": Vector3(HALF_X * 2.0 + 4.0, 0.4, HALF_Z * 2.0 + 4.0)},
 	]
@@ -283,7 +284,7 @@ func _build_courtyard() -> void:
 		Vector3(wall_x, 0, -gap_h - 0.5), Vector3(wall_x, 0, gap_h + 0.5),
 	]
 	for p_pos in pillar_positions:
-		var ph := 8.0
+		var ph := WALL_HEIGHT + 1.0
 		_append_box_to_st(st_stone, Vector3(1.5, ph, 1.5), Transform3D(Basis(), p_pos + Vector3(0, ph * 0.5, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.4, 1.85), Transform3D(Basis(), p_pos + Vector3(0, ph + 0.18, 0)))
 		_append_box_to_st(st_stone, Vector3(1.85, 0.3, 1.85), Transform3D(Basis(), p_pos + Vector3(0, 0.15, 0)))
@@ -353,10 +354,13 @@ func _build_doors() -> void:
 		var plug_h: float = LOW_WALL_SOUTH if dir == "S" else WALL_HEIGHT
 		var wall_plug = MeshFactory3D.add_box(root, Vector3(DOOR_WIDTH + 0.4, plug_h, WALL_THICK), Vector3(0, plug_h * 0.5, 0), wall)
 
-		# Marco de puerta + reja que sube/baja
+		# Marco de puerta + pared superior hasta arriba + reja que sube/baja
 		var frame = Node3D.new(); root.add_child(frame)
-		if true:
-			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.4, 0.6, WALL_THICK + 0.15), Vector3(0, WALL_HEIGHT + 0.1, 0), gold)
+		var header_h: float = WALL_HEIGHT - DOOR_HEIGHT
+		if header_h > 0.05:
+			MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 0.4, header_h, WALL_THICK), Vector3(0, DOOR_HEIGHT + header_h * 0.5, 0), wall)
+		MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.4, 0.55, WALL_THICK + 0.18), Vector3(0, DOOR_HEIGHT + 0.1, 0), gold)
+		MeshFactory3D.add_box(frame, Vector3(DOOR_WIDTH + 1.4, 0.5, WALL_THICK + 0.15), Vector3(0, WALL_HEIGHT + 0.1, 0), gold)
 		var gate = Node3D.new(); frame.add_child(gate)
 		if _gate_mesh == null:
 			var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)

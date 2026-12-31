@@ -4,9 +4,15 @@ extends Node3D
 var dir := Vector3.FORWARD
 var damage := 2
 var pierce := 0
+var bounces := 0
 var slows := false
 var color := Color.WHITE
 var big := false
+var speed := 13.0
+var homing_extra := 0.0
+var size_mult := 1.0
+var is_crit := false
+var can_split := false
 var _life := 0.0
 var _hit: Array = []
 var _core: MeshInstance3D
@@ -60,31 +66,35 @@ static func slow(enemy: Node) -> void:
 			target.remove_meta("rune_slow"))
 
 func _ready() -> void:
-	var s := 0.34 if big else 0.18
-	_core = part(self, s, color)
+	var s := (0.34 if big else 0.18) * size_mult
+	var core_col := Color(1.0, 0.90, 0.25) if is_crit else color
+	_core = part(self, s, core_col)
 	part(_core, s * 0.55, Color.WHITE).position.x = s * 0.7
 	for i in 3:   # estela
-		var t := part(self, s * (0.6 - i * 0.14), color.darkened(0.25))
+		var t := part(self, s * (0.6 - i * 0.14), core_col.darkened(0.25))
 		t.position = -dir * (s * 1.6 + i * s * 1.3)
 
 func _physics_process(delta: float) -> void:
 	_life += delta
 	_core.rotation.y += delta * 12.0
 	var prev := global_position
-	# busca un poco al enemigo más cercano
+	var step := speed * delta
+	# busca al enemigo más cercano (reforzado con homing_extra)
 	var target: Node3D = null
-	var near := 6.0
+	var near := 6.0 + homing_extra * 14.0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e in _hit or ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
 			continue
 		var p: Vector3 = e.global_position
 		p.y = prev.y
-		var radius := (1.8 if e is BossAngel else 0.8) + (0.3 if big else 0.0)
-		if Geometry3D.get_closest_point_to_segment(p, prev, prev + dir * 13.0 * delta).distance_to(p) < radius:
+		var radius := (1.8 if e is BossAngel else 0.8) + (0.3 if big else 0.0) + maxf(0.0, size_mult - 1.0) * 0.35
+		if Geometry3D.get_closest_point_to_segment(p, prev, prev + dir * step).distance_to(p) < radius:
 			_hit.append(e)
 			e.take_damage(damage)
 			if slows:
 				slow(e)
+			if can_split and randf() < 0.30:
+				_spawn_shards(p, e)
 			burst(get_parent(), prev, color, 7)
 			SoundManager.play_hit()
 			if pierce <= 0:
@@ -97,15 +107,49 @@ func _physics_process(delta: float) -> void:
 	if target != null:
 		var want := target.global_position - prev
 		want.y = 0.0
-		if dir.dot(want.normalized()) > 0.5:
-			dir = dir.lerp(want.normalized(), delta * 4.0).normalized()
-	global_position += dir * 13.0 * delta
+		var dot_lim := 0.5 - minf(0.45, homing_extra * 0.9)
+		if dir.dot(want.normalized()) > dot_lim:
+			dir = dir.lerp(want.normalized(), delta * (4.0 + homing_extra * 6.0)).normalized()
+	global_position += dir * step
 	for m in get_tree().get_nodes_in_group("box_manager"):
 		if m.has_method("arrow_hit") and m.arrow_hit(prev, global_position):
 			burst(get_parent(), prev, color, 7)
 			queue_free()
 			return
 	var ray := PhysicsRayQueryParameters3D.create(prev, global_position, 1)
-	if _life > 1.6 or not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+	var hit_wall := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit_wall.is_empty():
+		if bounces > 0:
+			bounces -= 1
+			var n: Vector3 = hit_wall["normal"]
+			n.y = 0.0
+			if n.length_squared() > 0.001:
+				dir = dir.bounce(n.normalized()).normalized()
+			global_position = prev + dir * 0.25
+			burst(get_parent(), hit_wall["position"], color, 5, 0.55)
+			return
 		burst(get_parent(), prev, color, 5, 0.7)
 		queue_free()
+		return
+	if _life > 1.8:
+		burst(get_parent(), prev, color, 5, 0.7)
+		queue_free()
+
+func _spawn_shards(at: Vector3, skip_enemy: Node) -> void:
+	var p_node = get_parent()
+	if not is_instance_valid(p_node):
+		return
+	for side in [-1.0, 1.0]:
+		var s = get_script().new()
+		s.dir = dir.rotated(Vector3.UP, side * 0.55)
+		s.damage = maxi(1, int(floor(float(damage) * 0.45)))
+		s.pierce = 0
+		s.bounces = 0
+		s.slows = slows
+		s.color = color.lightened(0.2)
+		s.size_mult = 0.65
+		s.speed = speed * 1.1
+		s.can_split = false
+		s._hit = [skip_enemy]
+		p_node.add_child(s)
+		s.global_position = at

@@ -419,8 +419,8 @@ func _cam_solve(center: Vector3, delta: float) -> Vector3:
 	var shoulder := pivot + right * CAM_SHOULDER * _cam_sweep(pivot, right * CAM_SHOULDER)
 	var back := -cam_look() * (CAM_DISTANCE / camera_zoom)
 	var frac := _cam_sweep(shoulder, back)
-	if shoulder.y + back.y * frac < 0.45:
-		frac = (shoulder.y - 0.45) / -back.y
+	if shoulder.y + back.y * frac < 0.45 and back.y < -0.001:
+		frac = clampf((shoulder.y - 0.45) / -back.y, 0.0, 1.0)
 	var free := back.length() * frac
 	# se acerca al instante y se aleja suave
 	_cam_dist = free if free < _cam_dist or delta <= 0.0 else lerpf(_cam_dist, free, minf(1.0, delta * 7.0))
@@ -797,6 +797,7 @@ var muzzle: Marker3D = null
 var hitbox_core: MeshInstance3D = null
 var _bullets_node: Node3D = null
 var _aim_world: Vector3 = Vector3(0, 0.78, -5)
+var _aim_on_enemy: bool = false
 static var _ghost_mesh: CylinderMesh = null
 static var _ghost_mat: StandardMaterial3D = null
 static var _ghost_style_cache: Dictionary = {}
@@ -947,7 +948,7 @@ func _ready() -> void:
 		camera.top_level = true
 		camera.fov = 64.0
 		camera.near = 0.15
-		camera.far = 170.0
+		camera.far = 360.0
 		camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		# solo el cuerpo se interpola: lo visual se anima cada fotograma
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -1003,6 +1004,12 @@ func cycle_weapon() -> void:
 	SoundManager.play_upgrade()
 
 func on_enemy_killed() -> void:
+	if perks.has("melee_momentum"):
+		can_shoot = true
+		shoot_timer.stop()
+		perk_speed_t = maxf(perk_speed_t, 2.0)
+	if perks.has("cat_bass_drop"):
+		dash_cooldown_timer = maxf(0.0, dash_cooldown_timer - 0.35)
 	if vampiric_level <= 0:
 		return
 	_vampiric_kills += 1
@@ -1102,30 +1109,110 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif Controls.matches_event("weapon_4", event) and "bell_shotgun" in unlocked_weapons:
 			equip_weapon("bell_shotgun")
 
-# punto del suelo bajo la mira; si apuntas al cielo, hacia delante
-func _get_crosshair_pos() -> Vector3:
-	var flat := Vector3.FORWARD.rotated(Vector3.UP, cam_yaw)
-	var fallback := global_position + flat * 14.0 + Vector3(0, 0.78, 0)
-	if not is_instance_valid(camera):
-		return fallback
-	var mid := get_viewport().get_visible_rect().size * 0.5
-	var hit = _aim_plane.intersects_ray(camera.project_ray_origin(mid), camera.project_ray_normal(mid))
-	if hit == null:
-		return fallback
-	var off: Vector3 = hit - global_position
-	var ahead := off.dot(flat)
-	if ahead < 2.5:
-		return global_position + flat * 3.0 + Vector3(0, 0.78, 0)
-	return hit if ahead < 40.0 else fallback
+# Resuelve un rayo de cámara (mira central o cursor) contra enemigos, paredes y plano de disparo.
+# Elimina el desvío de la cámara al hombro y asegura que siempre dispares a lo que apuntas.
+func _resolve_aim_ray(origin: Vector3, dir: Vector3, is_locked: bool) -> Vector3:
+	_aim_on_enemy = false
+	var flat := Vector3.FORWARD.rotated(Vector3.UP, cam_yaw) if is_locked else Vector3(dir.x, 0.0, dir.z)
+	if flat.length_squared() < 0.0001:
+		flat = Vector3.FORWARD.rotated(Vector3.UP, cam_yaw)
+	else:
+		flat = flat.normalized()
+	var fallback := global_position + flat * 14.0 + Vector3(0, Bullet.BULLET_Y, 0)
+	var p_center := Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
 
+	# 1. Raycast físico directo (enemigos capa 4 + muros capa 1)
+	var wall_hit_pos: Variant = null
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(origin + dir * 0.4, origin + dir * 52.0, 4 | 1)
+	ray.exclude = [get_rid()]
+	var hit := space.intersect_ray(ray)
+	if not hit.is_empty():
+		var col = hit.get("collider")
+		if is_instance_valid(col) and col.is_in_group("enemies"):
+			var to_e: Vector3 = col.global_position - global_position
+			to_e.y = 0.0
+			if not is_locked or to_e.dot(flat) > -0.25:
+				_aim_on_enemy = true
+				return Vector3(col.global_position.x, Bullet.BULLET_Y, col.global_position.z)
+		else:
+			wall_hit_pos = hit.get("position")
+
+	# 2. Asistencia de retícula 3D suave: si la mira pasa sobre el torso/cabeza/alas de un enemigo o jefe
+	var max_dist := 44.0
+	if wall_hit_pos != null:
+		max_dist = minf(max_dist, origin.distance_to(wall_hit_pos) + 0.6)
+	var best_enemy: Node3D = null
+	var best_perp := 999.0
+	var best_t := 999.0
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
+		if not is_instance_valid(e):
+			continue
+		if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
+			continue
+		var to_e_xz: Vector3 = e.global_position - global_position
+		to_e_xz.y = 0.0
+		if is_locked and to_e_xz.dot(flat) < 0.2:
+			continue
+		var is_boss_e := e is BossAngel
+		var aim_h := 2.0 if is_boss_e else 0.95
+		var rad := 2.0 if is_boss_e else 0.95
+		var e_center := Vector3(e.global_position.x, e.global_position.y + aim_h, e.global_position.z)
+		var rel := e_center - origin
+		var t := rel.dot(dir)
+		if t < 1.0 or t > max_dist:
+			continue
+		var perp := (origin + dir * t).distance_to(e_center)
+		if perp <= rad and (perp < best_perp or (absf(perp - best_perp) < 0.15 and t < best_t)):
+			best_perp = perp
+			best_t = t
+			best_enemy = e
+	if best_enemy != null:
+		_aim_on_enemy = true
+		return Vector3(best_enemy.global_position.x, Bullet.BULLET_Y, best_enemy.global_position.z)
+
+	# 3. Plano horizontal de disparo (fallback si no hay enemigo bajo la mira)
+	var plane_hit = _aim_plane.intersects_ray(origin, dir)
+	var chosen := fallback
+	if plane_hit != null and wall_hit_pos != null:
+		var pd := origin.distance_to(plane_hit)
+		var wd := origin.distance_to(wall_hit_pos)
+		chosen = plane_hit if pd <= wd else Vector3(wall_hit_pos.x, Bullet.BULLET_Y, wall_hit_pos.z)
+	elif plane_hit != null:
+		chosen = plane_hit
+	elif wall_hit_pos != null:
+		chosen = Vector3(wall_hit_pos.x, Bullet.BULLET_Y, wall_hit_pos.z)
+	else:
+		return fallback
+
+	# 4. Evitar giros bruscos o disparo hacia atrás cuando la mira queda muy cerca del gato
+	var off: Vector3 = chosen - p_center
+	off.y = 0.0
+	if is_locked:
+		var ahead := off.dot(flat)
+		if ahead < 2.2:
+			return p_center + flat * 10.0
+		if ahead > 40.0:
+			return fallback
+	else:
+		if off.length() < 1.1:
+			return p_center + flat * 3.0
+	return Vector3(chosen.x, Bullet.BULLET_Y, chosen.z)
+
+# punto bajo la mira central (cámara bloqueada)
+func _get_crosshair_pos() -> Vector3:
+	if not is_instance_valid(camera):
+		return global_position + Vector3.FORWARD.rotated(Vector3.UP, cam_yaw) * 14.0 + Vector3(0, Bullet.BULLET_Y, 0)
+	var mid := get_viewport().get_visible_rect().size * 0.5
+	return _resolve_aim_ray(camera.project_ray_origin(mid), camera.project_ray_normal(mid), true)
+
+# punto bajo el cursor (cámara libre)
 func _get_mouse_ground_pos() -> Vector3:
 	if not is_instance_valid(camera):
-		return global_position + Vector3(0, 0, -4)
+		return global_position + Vector3(0, Bullet.BULLET_Y, -4)
 	var mouse_pos = get_viewport().get_mouse_position()
-	var origin = camera.project_ray_origin(mouse_pos)
-	var dir = camera.project_ray_normal(mouse_pos)
-	var hit = _aim_plane.intersects_ray(origin, dir)
-	return hit if hit != null else (global_position + Vector3(0, 0, -4))
+	return _resolve_aim_ray(camera.project_ray_origin(mouse_pos), camera.project_ray_normal(mouse_pos), false)
 
 func _process(delta: float) -> void:
 	if is_instance_valid(camera) and not is_cinematic_frozen:
@@ -1566,6 +1653,16 @@ func _dia_start_jump() -> void:
 		_dia_dodge_cd = 1.5
 		is_invulnerable = true
 		invuln_timer = 0.5
+	if has_dash_nova and bullet_scene:
+		var parent = _bullets_node if is_instance_valid(_bullets_node) else get_parent()
+		if is_instance_valid(parent):
+			for i in range(6):
+				var ang = i * (TAU / 6.0)
+				var b = bullet_scene.instantiate() as Bullet
+				parent.add_child(b)
+				b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
+				b.shooter = self
+				b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, maxi(1, bullet_damage), "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
 	if _dia_shadow == null:
 		var quad := QuadMesh.new()
 		quad.size = Vector2(1.5, 1.5)
@@ -1972,6 +2069,8 @@ func _physics_process(delta: float) -> void:
 		target_speed *= 0.4
 	if perk_speed_t > 0.0:
 		target_speed *= 1.3
+	if mage_force_time > 0.0:
+		target_speed *= 1.24
 	var target_vel = input_dir.normalized() * target_speed if input_dir != Vector3.ZERO else Vector3.ZERO
 	var accel = 180.0 if input_dir != Vector3.ZERO else 140.0
 	if character_id == "diamond":
@@ -2201,13 +2300,18 @@ func _shoot_pelu() -> void:
 	var pellets = maxi(1, multishot_count)
 	var spread = 0.14 if pellets > 1 else 0.0
 	var half = (pellets - 1) * 0.5
+	var p_spd = 15.0 * (1.30 if perks.has("ranged_velocity") else 1.0)
+	var p_bounce = 1 if perks.has("ranged_ricochet") else 0
+	var p_split = perks.has("ranged_split")
 	for i in range(pellets):
 		var ang = (i - half) * spread
 		var b = bullet_scene.instantiate() as Bullet
 		target_parent.add_child(b)
 		b.global_position = Vector3(origin.x, Bullet.BULLET_Y, origin.z)
 		b.shooter = self
-		b.setup(center_dir.rotated(Vector3.UP, ang), false, 15.0, dmg * 2 if is_c else dmg, "hairball", homing_bonus, pierce_bonus, bullet_size_mult, is_c)
+		b.setup(center_dir.rotated(Vector3.UP, ang), false, p_spd, dmg * 2 if is_c else dmg, "hairball", homing_bonus, pierce_bonus, bullet_size_mult, is_c)
+		b.player_bounces_left = p_bounce
+		b.can_split = p_split
 
 	if pelu_basic_count % PELU_BITE_EVERY == 0:
 		_pelu_third_bite(target_parent, origin, center_dir, dmg)
@@ -2222,15 +2326,19 @@ func _pelu_third_bite(parent: Node3D, origin: Vector3, aim: Vector3, base_dmg: i
 	_pelu_chomp_power = 1.0
 	PeluEffectsClass.spawn_bite(parent, origin + aim * 0.55, aim, 1.15, false)
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, PELU_BITE_RADIUS, 0.15)
-	var wave = bullet_scene.instantiate() as Bullet
-	parent.add_child(wave)
-	wave.global_position = Vector3(origin.x + aim.x * 0.9, Bullet.BULLET_Y, origin.z + aim.z * 0.9)
-	wave.setup(aim, false, 14.0, bite_dmg, "pelu_shockwave", 0.0, 8, bullet_size_mult, false)
+	var wave_angles: Array = [-0.18, 0.18] if perks.has("pelu_triple_hair") else [0.0]
+	for w_ang in wave_angles:
+		var w_dir = aim.rotated(Vector3.UP, float(w_ang))
+		var wave = bullet_scene.instantiate() as Bullet
+		parent.add_child(wave)
+		wave.global_position = Vector3(origin.x + w_dir.x * 0.9, Bullet.BULLET_Y, origin.z + w_dir.z * 0.9)
+		wave.setup(w_dir, false, 14.0 * (1.30 if perks.has("ranged_velocity") else 1.0), bite_dmg, "pelu_shockwave", 0.0, 8, bullet_size_mult, false)
 	SoundManager.play_laser()
 	# Mordida de corto alcance hacia donde apunta el ratÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n
 	if not is_instance_valid(get_tree()):
 		return
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 		if not is_instance_valid(e) or not e.has_method("take_damage"):
 			continue
 		if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
@@ -2273,7 +2381,8 @@ func _pelu_wake_bite() -> void:
 		blast.setup(origin + aim * 2.0, aim, Color("#ffb0d4"))
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, PELU_ULT_RADIUS, PELU_ULT_DOT)
 	var scale_dmg = 1.0 + 0.15 * float(bullet_damage - 2)
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 			if not is_instance_valid(e) or not e.has_method("take_damage"):
 				continue
 			if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
@@ -2404,7 +2513,8 @@ func _apply_laser_damage() -> void:
 		return
 	get_tree().call_group("box_manager", "hit_boxes", global_position, _cat_laser_dir, CAT_LASER_RANGE, 0.0, 0.8)
 	var origin = global_position
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 		if not is_instance_valid(e) or not e.has_method("take_damage"):
 			continue
 		if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying):
@@ -2466,18 +2576,27 @@ func _shoot_negro() -> void:
 	# Hitbox zarpazo delante
 	var slash_range = NEGRO_SLASH_RANGE + negro_slash_range_bonus
 	var slash_dmg = NEGRO_SLASH_DMG + (bullet_damage - 2)
-	for e in _get_enemies():
+	if perks.has("melee_cleave"):
+		slash_range += 0.6
+		slash_dmg += 1
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 			if not is_instance_valid(e) or not e.has_method("take_damage"): continue
 			if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying): continue
 			var to_e = e.global_position - global_position; to_e.y = 0.0
 			if to_e.length() > slash_range: continue
 			if aim.dot(to_e.normalized() if to_e.length() > 0.01 else aim) < 0.1: continue
-			e.take_damage(maxi(1, slash_dmg))
+			var out_dmg = maxi(1, slash_dmg)
+			if crit_chance > 0.0 and randf() < crit_chance:
+				out_dmg *= 2
+			e.take_damage(out_dmg)
 			on_negro_hit()
+			if perks.has("negro_night_step"):
+				on_negro_hit()
 			if negro_poison_on_hit:
 				_apply_negro_poison(e)
 			if negro_claw_count >= 2:
-				e.take_damage(maxi(1, slash_dmg))
+				e.take_damage(out_dmg)
 				on_negro_hit()
 			SoundManager.play_hit()
 
@@ -2947,15 +3066,21 @@ func _dia_swing_sword() -> void:
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, DIA_SLASH_RANGE + _dia_sweep_bonus, DIA_SLASH_MIN_DOT)
 
 	# Aplicar daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o y retroceso a enemigos en rango
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 		if not is_instance_valid(e) or not e.has_method("take_damage"): continue
 		if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying): continue
 		var to_e = e.global_position - global_position; to_e.y = 0.0
 		if to_e.length() > DIA_SLASH_RANGE + _dia_sweep_bonus: continue
 		if aim.dot(to_e.normalized() if to_e.length() > 0.01 else aim) < DIA_SLASH_MIN_DOT: continue
-		var dmg: int = DIA_SLASH_DMG + _dia_bonus_dmg
+		var dmg: int = DIA_SLASH_DMG + _dia_bonus_dmg + maxi(0, bullet_damage - 2)
+		if perks.has("melee_cleave"):
+			dmg += 1
 		if _dia_jump_active and _dia_jump_phase == "fall":
 			dmg = ceili(dmg * DIA_CRIT_MULT)
+			_dia_crit_fx(e.global_position)
+		elif crit_chance > 0.0 and randf() < crit_chance:
+			dmg *= 2
 			_dia_crit_fx(e.global_position)
 		e.take_damage(dmg)
 		dia_add_hit()
@@ -3299,7 +3424,8 @@ func reflect_to_nearest(from: Vector3, fallback: Vector3, damage: int) -> void:
 		return
 	var best: Node3D = null
 	var best_d := INF
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 		if not is_instance_valid(e) or ("hp" in e and e.hp <= 0):
 			continue
 		var d: float = e.global_position.distance_squared_to(from)
@@ -3402,7 +3528,8 @@ func _apply_hakai_damage() -> void:
 	if not is_instance_valid(get_tree()): return
 	get_tree().call_group("box_manager", "hit_boxes", global_position, _negro_hakai_dir, NEGRO_HAKAI_RANGE, 0.0, 0.9)
 	var origin = global_position
-	for e in _get_enemies():
+	var enemies_now: Array = get_tree().get_nodes_in_group("enemies") if is_instance_valid(get_tree()) else []
+	for e in enemies_now:
 		if not is_instance_valid(e) or not e.has_method("take_damage"): continue
 		if ("is_dead" in e and e.is_dead) or ("is_dying" in e and e.is_dying): continue
 		var to_e = e.global_position - origin; to_e.y = 0.0
@@ -3433,9 +3560,10 @@ func _shoot() -> void:
 	if not bullet_scene or not is_instance_valid(muzzle):
 		return
 	var target_parent = _bullets_node if is_instance_valid(_bullets_node) else get_parent()
-	var center_dir = _aim_world - muzzle.global_position
+	var aim_origin = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
+	var center_dir = _aim_world - aim_origin
 	center_dir.y = 0.0
-	center_dir = center_dir.normalized() if center_dir.length_squared() > 0.001 else Vector3.FORWARD
+	center_dir = center_dir.normalized() if center_dir.length_squared() > 0.001 else Vector3.FORWARD.rotated(Vector3.UP, cam_yaw)
 
 	var blast = SonicBlast._acquire(target_parent)
 	blast.setup(muzzle.global_position, center_dir, Color("#00f0ff"))
@@ -3446,11 +3574,13 @@ func _shoot() -> void:
 	var w_dmg_bonus = int(def["dmg_bonus"])
 	var hom = float(def["homing"]) + homing_bonus
 	var prc = int(def["pierce"]) + pierce_bonus
-	var spd = float(def["spd"])
+	var spd = float(def["spd"]) * (1.30 if perks.has("ranged_velocity") else 1.0)
 	var btype: String = def["type"]
 	var size_m = bullet_size_mult
 	var c_chance = crit_chance
 	var custom_life = -1.0
+	var b_bounce = 1 if perks.has("ranged_ricochet") else 0
+	var b_split = perks.has("ranged_split")
 
 	match current_weapon:
 		"guitar":
@@ -3488,6 +3618,8 @@ func _shoot() -> void:
 		bullet.global_position = Vector3(muzzle.global_position.x, Bullet.BULLET_Y, muzzle.global_position.z)
 		bullet.shooter = self
 		bullet.setup(center_dir.rotated(Vector3.UP, ang), false, spd, dmg, btype, hom, prc, size_m, is_c, custom_life)
+		bullet.player_bounces_left = b_bounce
+		bullet.can_split = b_split
 
 func _on_shoot_timer_timeout() -> void:
 	can_shoot = true
@@ -3597,9 +3729,26 @@ func apply_upgrade(upgrade_id: String) -> void:
 	match upgrade_id:
 		"faster_attack":
 			fire_rate_mult = maxf(0.45, fire_rate_mult * 0.84)
-			var w_cd = PELU_BASIC_CD if character_id == "pelu" else (float(WEAPON_DEFS[current_weapon]["cd"]) * (guitar_cd_mult if current_weapon == "guitar" else 1.0))
-			shoot_cooldown = maxf(0.14, w_cd * fire_rate_mult)
+			if character_id == "pelu":
+				shoot_cooldown = maxf(0.14, PELU_BASIC_CD * fire_rate_mult)
+			elif character_id == "cat":
+				var w_cd = float(WEAPON_DEFS[current_weapon]["cd"]) * (guitar_cd_mult if current_weapon == "guitar" else 1.0)
+				shoot_cooldown = maxf(0.14, w_cd * fire_rate_mult)
+			else:
+				shoot_cooldown = maxf(0.14, shoot_cooldown * 0.84)
 			shoot_timer.wait_time = shoot_cooldown
+		"ranged_velocity":
+			bullet_damage += 1
+		"melee_cleave":
+			if character_id == "diamond":
+				_dia_sweep_bonus = minf(1.2, _dia_sweep_bonus + 0.7)
+		"melee_guard_counter":
+			max_hp += 1
+			heal(1)
+		"negro_night_step":
+			negro_wave_dmg_bonus += 2
+		"diamond_netherite":
+			_dia_bonus_dmg += 2
 		"more_damage":
 			bullet_damage += 1
 		"multishot":

@@ -106,6 +106,10 @@ const BY_ID := {
 	"pelu_dream": "epica", "negro_hunger": "epica", "diamond_emerald": "epica", "mago_ink": "epica", "knight_oath": "epica",
 	"negro_double_swipe": "legendaria", "diamond_thorns": "legendaria", "cat_encore": "legendaria",
 	"negro_blackflash": "legendaria", "diamond_quake": "legendaria", "mago_familiar": "legendaria", "knight_counter": "legendaria",
+	"ranged_velocity": "rara", "ranged_ricochet": "epica", "ranged_split": "legendaria",
+	"melee_cleave": "rara", "melee_momentum": "epica", "melee_guard_counter": "rara",
+	"cat_bass_drop": "rara", "pelu_triple_hair": "epica", "negro_night_step": "rara",
+	"diamond_netherite": "legendaria", "mago_double_ink": "epica", "knight_royal_guard": "epica",
 }
 
 static func of(id: String) -> Dictionary:

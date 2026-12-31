@@ -217,6 +217,7 @@ func _ready() -> void:
 	_refresh_progress_hud()
 
 	_generate_dungeon()
+	UpgradePanel.reset_run_history()
 	_enter_room(Vector2i.ZERO, "")
 	_show_floor_chain_sign("PISO 1: SUPERFICIE", "EL PATIO EXTERIOR")
 	_boot_warmup_and_open()
@@ -754,10 +755,14 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
-	RoomAmbience.build(_room_props, arena, coord, str(room["type"]))
-	preload("res://scripts/cave_decor.gd").build(_room_props, arena, coord, str(room["type"]))
-	if str(room["type"]) == "start":
-		_room_props.add_child(preload("res://scripts/start_sky.gd").new())
+	var rtype_str := str(room["type"])
+	RoomAmbience.build(_room_props, arena, coord, rtype_str)
+	var cave_script = preload("res://scripts/cave_decor.gd")
+	cave_script.build(_room_props, arena, coord, rtype_str)
+	if rtype_str != "boss" and cave_script.is_open(coord, rtype_str):
+		var sky = preload("res://scripts/start_sky.gd").new()
+		sky.show_beam = (rtype_str == "start")
+		_room_props.add_child(sky)
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
 
@@ -2494,10 +2499,8 @@ func _show_card_animation() -> void:
 	_card_anim_active = true
 	if is_instance_valid(player): player.is_cinematic_frozen = true
 
-	# Preparar las cartas (3) con sus datos de upgrades
-	var pool = UpgradePanel.build_pool(player)
-	pool.shuffle()
-	var cards_data = pool.slice(0, 3)
+	# Preparar las cartas (3) con variedad real y sin repetir las recién vistas
+	var cards_data = UpgradePanel.pick_three(player)
 
 	# Reusar el CanvasLayer pre-creado — solo limpiar cartas viejas y mostrar
 	var cl = _card_layer
