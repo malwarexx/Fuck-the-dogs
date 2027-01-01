@@ -577,7 +577,7 @@ func _generate_dungeon() -> void:
 			rname = combat_names[name_idx % combat_names.size()]
 			name_idx += 1
 
-		var world_coord := c + Vector2i(2, 0)
+		var world_coord: Vector2i = c + Vector2i(2, 0)
 		rooms[world_coord] = {
 			"coord": world_coord,
 			"type": rtype,
