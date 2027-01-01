@@ -321,7 +321,7 @@ func take_damage(amount: int) -> void:
 		return
 	var _pl = Main.player_ref
 	if is_instance_valid(_pl):
-		var _dmg_stat := int(Progression.get_data(_pl.character_id).get("dmg", 0))
+		var _dmg_stat := int(Progression.get_data(_pl.race_id).get("dmg", 0))
 		if _dmg_stat > 0:
 			amount = int(round(float(amount) * (1.0 + 0.07 * float(_dmg_stat))))
 	var mult = 0.50 if phase == 1 else (0.30 if phase == 2 else 0.15)

@@ -229,7 +229,7 @@ static func damage(enemy: Node3D, amount: int) -> int:
 	if not is_instance_valid(p):
 		return amount
 	# Estadística de DAÑO: +7% por punto (se aplica aunque no haya perks)
-	var stat_dmg := int(Progression.get_data(p.character_id).get("dmg", 0))
+	var stat_dmg := int(Progression.get_data(p.race_id).get("dmg", 0))
 	if stat_dmg > 0:
 		amount = int(round(float(amount) * (1.0 + 0.07 * float(stat_dmg))))
 	if p.perks.is_empty():
