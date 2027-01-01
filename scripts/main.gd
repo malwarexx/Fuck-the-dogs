@@ -130,6 +130,7 @@ const OBS_BOX_HEAL: int         = 1
 const OBS_BOX_HEAL_CHANCE: float = 0.40  # 40% de soltar comida
 
 func _ready() -> void:
+	add_child(preload("res://scripts/perf.gd").new())   # VSync, 60 FPS, F3 ligero, F4 contador
 	# Inicializar Controls si no fue creado en el menú
 	if not Controls._instance:
 		var c = Controls.new()
@@ -2683,6 +2684,7 @@ func _boot_warmup_and_open() -> void:
 	if not is_inside_tree(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
+	preload("res://scripts/perf.gd").merge_character(player)
 	_do_iris_open()
 	_play_intro()
 
