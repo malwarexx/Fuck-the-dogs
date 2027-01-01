@@ -131,7 +131,7 @@ static func add_shadow_blob(parent: Node3D, radius: float) -> MeshInstance3D:
 	mi.name = "ShadowBlob"
 	mi.mesh = _shadow_mesh_cache[key]
 	mi.material_override = PS2Materials.get_mat("shadow_blob")
-	mi.position = Vector3(0.0, 0.03, 0.0)
+	mi.position = Vector3(0.0, 0.07, 0.0)   # por encima de pasto, manchas y baldosas: no parpadea
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi

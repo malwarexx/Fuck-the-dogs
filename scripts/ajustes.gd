@@ -11,14 +11,13 @@ const OPCIONES := [
 	["sangre", "Sangre", [0, 1, 2], ["Nada", "Poca", "Toda"]],
 	["pasto", "Pasto", [0, 1, 2], ["Nada", "Poco", "Todo"]],
 	["niebla", "Niebla", [false, true], ["No", "Sí"]],
-	["farol", "Luz del gato", [false, true], ["No", "Sí"]],
-	["adornos", "Rayos y halos", [false, true], ["No", "Sí"]],
+	["luz_real", "Luz del gato", [false, true], ["Pintada", "Del motor"]],
 	["contador", "Mostrar FPS", [false, true], ["No", "Sí"]],
 ]
 const PRESETS := {
-	"PAPA": {"pasto": 0, "escala": 0.35, "particulas": 0, "sangre": 0, "niebla": false, "farol": false, "adornos": false},
-	"BAJO": {"pasto": 1, "escala": 0.5, "particulas": 1, "sangre": 1, "niebla": true, "farol": false, "adornos": false},
-	"NORMAL": {"pasto": 2, "escala": 0.72, "particulas": 2, "sangre": 2, "niebla": true, "farol": true, "adornos": true},
+	"PAPA": {"pasto": 0, "escala": 0.35, "particulas": 0, "sangre": 0, "niebla": false, "luz_real": false},
+	"BAJO": {"pasto": 1, "escala": 0.5, "particulas": 1, "sangre": 1, "niebla": true, "luz_real": false},
+	"NORMAL": {"pasto": 2, "escala": 0.72, "particulas": 2, "sangre": 2, "niebla": true, "luz_real": true},
 }
 
 var escala := 0.72
@@ -29,8 +28,7 @@ var particulas := 2
 var sangre := 2
 var pasto := 2
 var niebla := true
-var farol := true
-var adornos := true
+var luz_real := true
 var contador := false
 
 var _panel: Control
@@ -142,13 +140,8 @@ func _aplicar_escena() -> void:
 		if arena.world_env != null:
 			arena.world_env.environment.fog_enabled = niebla
 		if arena._hero_light != null:
-			arena._hero_light.visible = farol
-	var props = escena.get("_room_props")
-	if props != null:
-		for hijo in props.get_children():
-			if hijo is MeshInstance3D and hijo.material_override is StandardMaterial3D \
-					and hijo.material_override.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				hijo.visible = adornos
+			arena._hero_light.visible = luz_real
+			arena._hero_paint.visible = not luz_real
 
 # -1 = todas las matas; las posiciones son al azar, así que "Poco" queda parejo
 func aplicar_pasto(mm: MultiMesh) -> void:

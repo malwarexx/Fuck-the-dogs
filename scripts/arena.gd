@@ -37,6 +37,7 @@ var _doors: Dictionary = {}
 # Obstáculos de piedra por cuarto
 var _obstacles_group: Node3D = null
 var _hero_light: OmniLight3D = null
+var _hero_paint: MeshInstance3D = null   # la misma luz, pero pintada en el piso
 var _ghost: Dictionary = {}
 var _fade_clock: float = 0.0
 var pillar_spots: Array = []
@@ -117,6 +118,15 @@ func _setup_environment() -> void:
 	_hero_light.omni_range = 9.0
 	_hero_light.shadow_enabled = false
 	add_child(_hero_light)
+
+	var disco := PlaneMesh.new()
+	disco.size = Vector2(11.0, 11.0)
+	_hero_paint = MeshInstance3D.new()
+	_hero_paint.mesh = disco
+	_hero_paint.material_override = preload("res://scripts/room_ambience.gd")._blob(Color(1.0, 0.68, 0.40, 0.30), true)
+	_hero_paint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hero_paint.visible = false
+	add_child(_hero_paint)
 
 func _setup_collision_walls() -> void:
 	var wall_defs = [
@@ -761,6 +771,7 @@ func _fade_pillars() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(Main.player_ref) and _hero_light:
 		_hero_light.global_position = Main.player_ref.global_position + Vector3(0, 2.6, 0.8)
+		_hero_paint.global_position = Vector3(Main.player_ref.global_position.x, 0.065, Main.player_ref.global_position.z)
 	_fade_clock += delta
 	if _fade_clock >= 0.1:
 		_fade_clock = 0.0

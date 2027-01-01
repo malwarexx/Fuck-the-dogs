@@ -163,6 +163,7 @@ static func get_mat(key: String) -> StandardMaterial3D:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"shadow_blob":
 			m.albedo_texture = get_texture("shadow_blob")
+			m.render_priority = 1   # siempre encima de las otras manchas transparentes
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
