@@ -1132,6 +1132,7 @@ static func build_cat_rig(character_id: String = "cat") -> Dictionary:
 static func build_weapon_rig(weapon_id: String) -> Dictionary:
 	match weapon_id:
 		"crossbow": return _build_crossbow_rig()
+		"cannon": return _build_cannon_rig()
 		"staff": return _build_staff_rig()
 		"bell_shotgun": return _build_bell_shotgun_rig()
 		_: return build_guitar_rig()
@@ -1150,6 +1151,26 @@ static func _build_crossbow_rig() -> Dictionary:
 	add_box(vg, Vector3(0.06, 0.06, 0.72), Vector3(0, 0.10, -0.66), bone, Vector3.ZERO, "", 0.0, 1)
 	var muzzle = Marker3D.new(); muzzle.name = "Muzzle"; muzzle.position = Vector3(0, 0.04, -1.25); root.add_child(muzzle)
 	return {"root": root, "visual": vg, "muzzle": muzzle}
+
+static func _build_cannon_rig() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "CannonRig"
+	var visual := Node3D.new()
+	visual.name = "WeaponVisual"
+	root.add_child(visual)
+	var iron := PS2Materials.get_mat("iron")
+	var wood := PS2Materials.get_mat("bark")
+	var gold := PS2Materials.get_mat("limbo_gold")
+	add_box(visual, Vector3(0.38, 0.26, 0.48), Vector3(0.0, -0.12, -0.18), wood, Vector3.ZERO, "CannonStock")
+	add_cyl(visual, 0.19, 0.23, 0.92, Vector3(0.0, 0.0, -0.78), iron, 7, Vector3(90, 0, 0), "CannonBarrel")
+	add_cyl(visual, 0.23, 0.23, 0.12, Vector3(0.0, 0.0, -1.28), gold, 7, Vector3(90, 0, 0), "CannonMuzzle")
+	for side in [-1.0, 1.0]:
+		add_cyl(visual, 0.17, 0.17, 0.07, Vector3(side * 0.26, -0.25, -0.16), gold, 7, Vector3(0, 0, 90), "CannonWheel")
+	var muzzle := Marker3D.new()
+	muzzle.name = "Muzzle"
+	muzzle.position = Vector3(0.0, 0.0, -1.38)
+	root.add_child(muzzle)
+	return {"root": root, "visual": visual, "muzzle": muzzle}
 
 static func _build_staff_rig() -> Dictionary:
 	var root = Node3D.new()

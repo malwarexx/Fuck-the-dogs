@@ -29,6 +29,7 @@ const CHARACTERS = {
 	"diamond": {"name": "DIAMOND", "desc": "Gato acorazado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
 }
 static var selected_character: String = "cat"
+static var selected_weapon_class: String = "guitar"
 
 const PELU_BASIC_CD: float = 0.85
 const PELU_CHARGE_MAX: int = 45
@@ -465,6 +466,9 @@ var _dash_cd_mult: float = 1.0
 var _energy_charge_bank: float = 0.0
 
 var character_id: String = "cat"
+var race_id: String = "cat"
+var weapon_class_id: String = "guitar"
+var weapon_level: int = 1
 var current_hp: int = 10
 var hp_exact: float = 10.0
 var pelu_charge: int = 0
@@ -827,19 +831,19 @@ func _apply_character_dash() -> void:
 	_refresh_dash_stats()
 
 func _refresh_dash_stats() -> void:
-	var energy := int(Progression.get_data(character_id).get("energy", 0))
+	var energy := int(Progression.get_data(race_id).get("energy", 0))
 	var energy_mult: float = maxf(0.60, 1.0 - 0.04 * float(energy))
 	dash_cooldown = maxf(0.18, _base_dash_cooldown * _dash_cd_mult * energy_mult)
 
 func _apply_progression_stats() -> void:
-	var stats: Dictionary = Progression.get_data(character_id)
+	var stats: Dictionary = Progression.get_data(race_id)
 	max_hp += int(stats.get("res", 0))
 
 # Bonus de energía: +8% de carga de especial (con acumulador para no perder fracciones)
 func energy_charge_gain(amount: int) -> int:
 	if amount <= 0:
 		return amount
-	var energy := int(Progression.get_data(character_id).get("energy", 0))
+	var energy := int(Progression.get_data(race_id).get("energy", 0))
 	if energy <= 0:
 		return amount
 	var bonus: float = float(amount) * 0.08 * float(energy) + _energy_charge_bank
@@ -859,12 +863,44 @@ func on_stat_chosen(kind: String) -> void:
 		"energy":
 			_refresh_dash_stats()
 
+func sync_weapon_level() -> void:
+	var next_level := CharacterProfile.weapon_level(race_id)
+	var gained := maxi(0, next_level - weapon_level)
+	if gained > 0:
+		bullet_damage += gained
+		shoot_cooldown = maxf(0.14, shoot_cooldown * pow(0.96, float(gained)))
+		shoot_timer.wait_time = shoot_cooldown
+	weapon_level = next_level
+	var visual_scale := minf(1.0, 0.68 + 0.08 * float(mini(maxi(weapon_level - 1, 0), 4)))
+	if is_instance_valid(weapon_pivot):
+		weapon_pivot.scale = Vector3.ONE * visual_scale
+	if is_instance_valid(_dia_sword_node):
+		_dia_sword_node.scale = Vector3.ONE * visual_scale
+	if is_instance_valid(_knight):
+		var stand_visual := _knight.get("_root_node") as Node3D
+		if is_instance_valid(stand_visual):
+			stand_visual.scale = Vector3.ONE * visual_scale
+	if _cat_rig.has("book") and is_instance_valid(_cat_rig["book"]):
+		_cat_rig["book"].scale = Vector3.ONE * visual_scale
+	if gained > 0:
+		weapon_changed.emit(current_weapon, unlocked_weapons)
+
+func _weapon_level_cooldown_mult() -> float:
+	return pow(0.96, float(maxi(0, weapon_level - 1)))
+
+func _weapon_class_cooldown_mult() -> float:
+	return 1.35 if weapon_class_id == "cannon" else 1.0
+
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
 
-	character_id = selected_character if CHARACTERS.has(selected_character) else "cat"
+	race_id = selected_character if CHARACTERS.has(selected_character) else "cat"
+	var profile: Dictionary = CharacterProfile.get_profile(race_id)
+	weapon_class_id = str(profile.get("weapon_class", CharacterProfile.DEFAULT_CLASS.get(race_id, "guitar")))
+	selected_weapon_class = weapon_class_id
+	character_id = CharacterProfile.combat_id_for(weapon_class_id)
 	_apply_character_dash()
 	_apply_progression_stats()
 	if not bullet_scene:
@@ -876,7 +912,8 @@ func _ready() -> void:
 	hp_changed.emit(current_hp, max_hp)
 	hp_precise_changed.emit(hp_exact, max_hp)
 
-	_cat_rig = MeshFactory3D.build_cat_rig(character_id)
+	_cat_rig = MeshFactory3D.build_cat_rig(race_id)
+	CharacterProfile.apply_to_rig(_cat_rig, profile, race_id)
 	visuals = _cat_rig["root"]
 	add_child(visuals)
 	_cape_segs = [_cat_rig["cape"], _cat_rig["cape_s2"], _cat_rig["cape_s3"]]
@@ -890,7 +927,15 @@ func _ready() -> void:
 	weapon_pivot.position = Vector3(0.0, 0.78, 0.0)
 	add_child(weapon_pivot)
 	if character_id == "pelu":
-		weapon_pivot.visible = false
+		var hairball := MeshInstance3D.new()
+		var hairball_mesh := SphereMesh.new()
+		hairball_mesh.radius = 0.16
+		hairball_mesh.height = 0.30
+		hairball.mesh = hairball_mesh
+		hairball.material_override = PS2Materials.make_unshaded(
+			CharacterProfile.FUR_COLORS[int(profile["fur"])]["color"])
+		hairball.position = Vector3(0.35, -0.02, -0.20)
+		weapon_pivot.add_child(hairball)
 		shoot_cooldown = PELU_BASIC_CD
 		shoot_timer.wait_time = shoot_cooldown
 		_build_pelu_nap_aura()
@@ -899,10 +944,20 @@ func _ready() -> void:
 			_pelu_eye_sleep_mat = PS2Materials.make_unshaded(Color(0.24, 0.11, 0.16))
 		weapon_changed.emit("", [])
 	elif character_id == "negro":
-		weapon_pivot.visible = false
+		weapon_pivot.visible = true
 		shoot_cooldown = NEGRO_SLASH_CD
 		shoot_timer.wait_time = shoot_cooldown
 		call_deferred("_negro_build_claw_sweep")
+		for side in [-1.0, 1.0]:
+			for claw_index in 3:
+				var claw := MeshInstance3D.new()
+				var claw_mesh := BoxMesh.new()
+				claw_mesh.size = Vector3(0.045, 0.19, 0.045)
+				claw.mesh = claw_mesh
+				claw.material_override = PS2Materials.get_mat("iron")
+				claw.position = Vector3(side * (0.24 + claw_index * 0.065), -0.04, -0.22)
+				claw.rotation.z = side * deg_to_rad(20.0)
+				weapon_pivot.add_child(claw)
 		weapon_changed.emit("", [])
 	elif character_id == "catknight":
 		weapon_pivot.visible = false
@@ -913,7 +968,13 @@ func _ready() -> void:
 		add_child(_knight)
 		weapon_changed.emit("", [])
 	elif character_id == "mago":
-		weapon_pivot.visible = false
+		weapon_pivot.visible = not _cat_rig.has("book")
+		if weapon_pivot.visible:
+			var staff_rig: Dictionary = MeshFactory3D.build_weapon_rig("staff")
+			var staff: Node3D = staff_rig["root"]
+			staff.position = Vector3(0.32, 0.0, 0.14)
+			staff.rotation_degrees = Vector3(12, -135, -18)
+			weapon_pivot.add_child(staff)
 		shoot_cooldown = 0.45
 		shoot_timer.wait_time = shoot_cooldown
 		_mage_book = preload("res://scripts/rune_book.gd").new()
@@ -928,7 +989,10 @@ func _ready() -> void:
 		_dia_build_sword()
 		weapon_changed.emit("", [])
 	else:
-		equip_weapon("guitar")
+		var starting_weapon := "crossbow" if weapon_class_id == "cannon" else "guitar"
+		unlocked_weapons = [starting_weapon]
+		equip_weapon(starting_weapon)
+	sync_weapon_level()
 
 	_armas = preload("res://scripts/armas.gd").new()
 	_armas.player = self
@@ -966,6 +1030,9 @@ func _ready() -> void:
 func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
 	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
 		return
+	var class_weapon := str(CharacterProfile.CLASS_INFO.get(weapon_class_id, {}).get("weapon", ""))
+	if weapon_id != class_weapon:
+		return
 	if not (weapon_id in unlocked_weapons):
 		unlocked_weapons.append(weapon_id)
 	if auto_equip:
@@ -977,16 +1044,19 @@ func equip_weapon(weapon_id: String) -> void:
 	holding_bomb = false
 	if character_id in ["pelu","negro","diamond","mago","catknight"] or not WEAPON_DEFS.has(weapon_id):
 		return
+	var class_weapon := str(CharacterProfile.CLASS_INFO.get(weapon_class_id, {}).get("weapon", ""))
+	if weapon_id != class_weapon or not (weapon_id in unlocked_weapons):
+		return
 	current_weapon = weapon_id
 	for c in weapon_pivot.get_children():
 		c.queue_free()
-	_weapon_rig = MeshFactory3D.build_weapon_rig(weapon_id)
+	_weapon_rig = MeshFactory3D.build_weapon_rig("cannon" if weapon_class_id == "cannon" else weapon_id)
 	var wr: Node3D = _weapon_rig["root"]
 	wr.position = Vector3(0.38, 0.0, 0.0)
 	weapon_pivot.add_child(wr)
 	muzzle = _weapon_rig["muzzle"]
 	var def = WEAPON_DEFS[weapon_id]
-	var w_cd = float(def["cd"]) * (guitar_cd_mult if weapon_id == "guitar" else 1.0)
+	var w_cd = float(def["cd"]) * (guitar_cd_mult if weapon_id == "guitar" else 1.0) * _weapon_class_cooldown_mult() * _weapon_level_cooldown_mult()
 	shoot_cooldown = maxf(0.14, w_cd * fire_rate_mult)
 	shoot_timer.wait_time = shoot_cooldown
 	weapon_changed.emit(current_weapon, unlocked_weapons)
@@ -3602,6 +3672,10 @@ func _shoot() -> void:
 			total_pellets += crossbow_extra_bolts
 			w_dmg_bonus += crossbow_bonus_dmg
 			prc += crossbow_pierce_bonus
+			if weapon_class_id == "cannon":
+				w_dmg_bonus += 2
+				spd *= 0.82
+				size_m += 0.15
 			if total_pellets > 1:
 				spread = 0.08
 		"staff":
@@ -3671,7 +3745,7 @@ func take_damage(amount: int, kb_dir: Vector3 = Vector3.ZERO, attacker: Node = n
 		SoundManager.play_hit()
 		return
 	# Resistencia: -3% de daño recibido por punto (máximo 30%)
-	var res_stat := int(Progression.get_data(character_id).get("res", 0))
+	var res_stat := int(Progression.get_data(race_id).get("res", 0))
 	if res_stat > 0 and amount > 0:
 		var reduccion := minf(0.30, 0.03 * float(res_stat))
 		amount = maxi(1, int(round(float(amount) * (1.0 - reduccion))))
@@ -3741,9 +3815,9 @@ func apply_upgrade(upgrade_id: String) -> void:
 		"faster_attack":
 			fire_rate_mult = maxf(0.45, fire_rate_mult * 0.84)
 			if character_id == "pelu":
-				shoot_cooldown = maxf(0.14, PELU_BASIC_CD * fire_rate_mult)
+				shoot_cooldown = maxf(0.14, PELU_BASIC_CD * fire_rate_mult * _weapon_level_cooldown_mult())
 			elif character_id == "cat":
-				var w_cd = float(WEAPON_DEFS[current_weapon]["cd"]) * (guitar_cd_mult if current_weapon == "guitar" else 1.0)
+				var w_cd = float(WEAPON_DEFS[current_weapon]["cd"]) * (guitar_cd_mult if current_weapon == "guitar" else 1.0) * _weapon_class_cooldown_mult() * _weapon_level_cooldown_mult()
 				shoot_cooldown = maxf(0.14, w_cd * fire_rate_mult)
 			else:
 				shoot_cooldown = maxf(0.14, shoot_cooldown * 0.84)
@@ -3794,7 +3868,7 @@ func apply_upgrade(upgrade_id: String) -> void:
 			guitar_extra_notes += 1
 			guitar_cd_mult = maxf(0.65, guitar_cd_mult * 0.88)
 			if current_weapon == "guitar" and character_id != "pelu":
-				shoot_cooldown = maxf(0.14, float(WEAPON_DEFS["guitar"]["cd"]) * guitar_cd_mult * fire_rate_mult)
+				shoot_cooldown = maxf(0.14, float(WEAPON_DEFS["guitar"]["cd"]) * guitar_cd_mult * fire_rate_mult * _weapon_level_cooldown_mult())
 				shoot_timer.wait_time = shoot_cooldown
 		"guitar_amp_wave":
 			if not (upgrade_id in owned_weapon_mods): owned_weapon_mods.append(upgrade_id)

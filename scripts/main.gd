@@ -216,7 +216,7 @@ func _ready() -> void:
 		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | M: Mapa | Esc: Pausa"
 
 	if is_instance_valid(player):
-		_pending_stat_picks = Progression.pending(player.character_id)
+		_pending_stat_picks = Progression.pending(player.race_id)
 	_refresh_progress_hud()
 
 	_generate_dungeon()
@@ -411,14 +411,17 @@ func _on_negro_state_changed(charge: int, max_charge: int, is_active: bool) -> v
 
 func _on_player_weapon_changed(weapon_id: String, unlocked: Array) -> void:
 	if not _weapon_label: return
+	var class_header := "%s  NIVEL %d" % [
+		CharacterProfile.display_class_name(player.weapon_class_id).to_upper(), player.weapon_level
+	] if is_instance_valid(player) else "ARMA"
 	if is_instance_valid(player) and player.character_id == "pelu":
-		_weapon_label.text = "PELU CALICO: BOLAS DE PELO  •  45 ACERTADOS + [CLICK DERECHO] = MORDIDAZO ENORME"
+		_weapon_label.text = "%s  •  45 ACERTADOS + [CLICK DERECHO] = MORDIDAZO ENORME" % class_header
 		return
 	if is_instance_valid(player) and player.character_id == "mago":
-		_weapon_label.text = ""   # el grimorio ya lo explica
+		_weapon_label.text = "%s  •  Grimorio: dibuja y combina runas" % class_header
 		return
 	if is_instance_valid(player) and player.character_id == "negro":
-		_weapon_label.text = "NEGRO: ZARPAZO C2C  •  Cada 3er golpe: ONDA MEDIA LUNA  •  50 hits + [CLICK DERECHO] = HAKAI"
+		_weapon_label.text = "%s  •  Cada 3er golpe: ONDA MEDIA LUNA  •  50 hits + [CLICK DERECHO] = HAKAI" % class_header
 		return
 	var def = Player.WEAPON_DEFS.get(weapon_id, {"name": weapon_id})
 	var slots: Array[String] = []
@@ -426,9 +429,10 @@ func _on_player_weapon_changed(weapon_id: String, unlocked: Array) -> void:
 		var wid = Player.WEAPON_ORDER[i]
 		if wid in unlocked:
 			var mark = "►" if wid == weapon_id else ""
-			var short_name = Player.WEAPON_DEFS[wid]["name"]
+			var short_name = "Cañón" if is_instance_valid(player) and player.weapon_class_id == "cannon" else Player.WEAPON_DEFS[wid]["name"]
 			slots.append("[%d]%s %s" % [i + 1, mark, short_name])
-	_weapon_label.text = "ARMA: %s    %s    [Q] Cambiar" % [def["name"].to_upper(), "  ".join(slots)]
+	var weapon_name := "CAÑÓN" if is_instance_valid(player) and player.weapon_class_id == "cannon" else str(def["name"]).to_upper()
+	_weapon_label.text = "%s  •  %s    %s    [Q] Cambiar" % [class_header, weapon_name, "  ".join(slots)]
 
 # ==============================================================================
 # GENERADOR PROCEDURAL ESTILO BINDING OF ISAAC (~15 CUARTOS + COFRE ÚNICO)
@@ -457,7 +461,7 @@ func _generate_dungeon() -> void:
 			var added = false
 			for dv in dirs:
 				var nc: Vector2i = base_c + dv
-				if cand.has(nc):
+				if nc.x < 0 or cand.has(nc):
 					continue
 				# Contar vecinos ya ocupados para evitar bloques compactos y forzar ramas estilo Isaac
 				var n_count = 0
@@ -539,10 +543,6 @@ func _generate_dungeon() -> void:
 				shrine_coords.append(c)
 				break
 
-	# Probabilidad de arma única dentro de la sala del cofre
-	var r_roll = randf()
-	var chest_weapon = "crossbow" if r_roll < 0.38 else ("bell_shotgun" if r_roll < 0.72 else "staff")
-
 	var combat_names = COMBAT_NAMES.duplicate()
 	combat_names.shuffle()
 	var name_idx = 0
@@ -555,7 +555,7 @@ func _generate_dungeon() -> void:
 		var rdiff = clampi(dist, 1, 5)
 		if c == Vector2i.ZERO:
 			rtype = "start"
-			rname = "PATIO DE ENTRADA"
+			rname = "BOCA DE LA MAZMORRA"
 			rlayout = 0
 			rdiff = 0
 		elif c == boss_coord:
@@ -577,8 +577,9 @@ func _generate_dungeon() -> void:
 			rname = combat_names[name_idx % combat_names.size()]
 			name_idx += 1
 
-		rooms[c] = {
-			"coord": c,
+		var world_coord := c + Vector2i(2, 0)
+		rooms[world_coord] = {
+			"coord": world_coord,
 			"type": rtype,
 			"diff": rdiff,
 			"layout": rlayout,
@@ -587,8 +588,17 @@ func _generate_dungeon() -> void:
 			"visited": false,
 			"has_relic": (rtype == "shrine"),
 			"reward_taken": false,
-			"chest_weapon": chest_weapon if rtype == "treasure" else "",
 		}
+	rooms[Vector2i(0, 0)] = {
+		"coord": Vector2i(0, 0), "type": "outskirts", "diff": 0, "layout": 0,
+		"name": "AFUERAS DEL PUEBLO", "cleared": true, "visited": false,
+		"has_relic": false, "reward_taken": true,
+	}
+	rooms[Vector2i(1, 0)] = {
+		"coord": Vector2i(1, 0), "type": "village", "diff": 0, "layout": 0,
+		"name": "PUEBLO SUBTERRÁNEO", "cleared": true, "visited": false,
+		"has_relic": false, "reward_taken": true,
+	}
 	_add_secret_rooms()
 
 # Habitaciones secretas: cuelgan de una sala normal, tras una pared agrietada
@@ -605,7 +615,7 @@ func _add_secret_rooms() -> void:
 			rooms[c] = {
 				"coord": c, "type": "secret", "diff": 0, "layout": 0, "name": "HABITACIÓN SECRETA",
 				"cleared": true, "visited": false, "has_relic": true, "reward_taken": false,
-				"chest_weapon": "", "hidden": true, "parent": parent,
+				"hidden": true, "parent": parent,
 			}
 			made += 1
 			break
@@ -645,7 +655,7 @@ func _juntar_obstaculos() -> void:
 
 # Jarrones de la sala (los rotos no vuelven)
 func _spawn_jars(room: Dictionary) -> void:
-	if room["type"] == "boss": return
+	if room["type"] in ["boss", "outskirts", "village"]: return
 	if not room.has("jars"):
 		var spots: Array = [Vector3(-15.5, 0, -8.5), Vector3(15.5, 0, -8.5), Vector3(-15.5, 0, 7.5), Vector3(15.5, 0, 7.5), Vector3(-7.5, 0, -10.0), Vector3(7.5, 0, -10.0)]
 		spots.shuffle()
@@ -729,6 +739,64 @@ func _get_cleared_combat_rooms() -> int:
 			cleared += 1
 	return cleared
 
+func _build_entry_zone(zone_type: String) -> void:
+	var floor := MeshInstance3D.new()
+	floor.name = "EntryZoneFloor"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(Arena.HALF_X * 2.0, Arena.HALF_Z * 2.0)
+	floor.mesh = floor_mesh
+	floor.position.y = 0.018
+	floor.material_override = PS2Materials.get_mat("dead_grass" if zone_type == "outskirts" else "limbo_marble")
+	floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_props.add_child(floor)
+
+	var path := MeshInstance3D.new()
+	path.name = "EntryPath"
+	var path_mesh := PlaneMesh.new()
+	path_mesh.size = Vector2(48.0, 8.0)
+	path.mesh = path_mesh
+	path.position.y = 0.026
+	path.material_override = PS2Materials.get_mat("cobble" if zone_type == "outskirts" else "stone_wall")
+	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_props.add_child(path)
+
+	if zone_type == "outskirts":
+		var bark := PS2Materials.get_mat("bark")
+		var leaves := PS2Materials.get_mat("dead_grass")
+		for x in [-24.0, -16.0, -8.0, 8.0, 16.0, 24.0]:
+			for side in [-1.0, 1.0]:
+				var z := side * 14.0
+				MeshFactory3D.add_cyl(_room_props, 0.20, 0.30, 2.8, Vector3(x, 1.4, z), bark, 5)
+				for layer in 3:
+					MeshFactory3D.add_box(_room_props, Vector3(2.2 - layer * 0.38, 1.1, 2.2 - layer * 0.38),
+						Vector3(x, 2.7 + layer * 0.72, z), leaves, Vector3.ZERO, "OutskirtsTreeCanopy")
+		MeshFactory3D.add_box(_room_props, Vector3(0.20, 2.8, 0.20), Vector3(24.0, 1.4, -5.3),
+			bark, Vector3.ZERO, "VillageSignPost")
+		MeshFactory3D.add_box(_room_props, Vector3(2.4, 0.8, 0.16), Vector3(24.0, 2.3, -5.3),
+			PS2Materials.get_mat("wood_sign"), Vector3(0, 0, -4), "VillageSign")
+	else:
+		var stone := PS2Materials.get_mat("stone_wall")
+		var wood := PS2Materials.get_mat("bark")
+		var roof := PS2Materials.get_mat("rust_iron")
+		for x in [-20.0, 20.0]:
+			for z in [-12.0, 12.0]:
+				MeshFactory3D.add_box(_room_props, Vector3(6.0, 3.4, 5.2), Vector3(x, 1.7, z),
+					stone, Vector3.ZERO, "UndergroundHouse")
+				MeshFactory3D.add_box(_room_props, Vector3(6.8, 0.65, 6.0), Vector3(x, 3.65, z),
+					roof, Vector3(0, 0, -6), "UndergroundHouseRoof")
+				MeshFactory3D.add_box(_room_props, Vector3(1.0, 1.9, 0.16),
+					Vector3(x, 0.95, z + (2.68 if z < 0.0 else -2.68)), wood, Vector3.ZERO, "HouseDoor")
+		var iron := PS2Materials.get_mat("iron")
+		for x in [-6.0, 6.0]:
+			for z in [-5.0, 5.0]:
+				MeshFactory3D.add_cyl(_room_props, 0.12, 0.16, 2.4, Vector3(x, 1.2, z), iron, 6)
+				MeshFactory3D.add_box(_room_props, Vector3(0.35, 0.45, 0.35), Vector3(x, 2.55, z),
+					PS2Materials.get_mat("flame"), Vector3.ZERO, "VillageLantern")
+		MeshFactory3D.add_box(_room_props, Vector3(0.20, 3.4, 0.20), Vector3(25.0, 1.7, 0.0),
+			wood, Vector3.ZERO, "DungeonSignPost")
+		MeshFactory3D.add_box(_room_props, Vector3(2.8, 0.8, 0.16), Vector3(24.8, 2.7, 0.0),
+			PS2Materials.get_mat("wood_sign"), Vector3(0, 0, 4), "DungeonSign")
+
 func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	if not rooms.has(coord):
 		return
@@ -752,7 +820,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	if room["type"] != "boss":
 		arena.exit_limbo_mode()
 	arena.set_room_layout(layout)
-	if room["type"] != "boss":
+	if room["type"] not in ["boss", "outskirts", "village"]:
 		var theme := posmod(coord.x * 2 + coord.y * 3 + _deco_seed, RoomDeco.THEMES)
 		RoomDeco.build(_room_props, hash(Vector3i(coord.x, coord.y, _deco_seed)), theme)
 
@@ -776,18 +844,29 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
 	var rtype_str := str(room["type"])
-	RoomAmbience.build(_room_props, arena, coord, rtype_str)
-	var cave_script = preload("res://scripts/cave_decor.gd")
-	cave_script.build(_room_props, arena, coord, rtype_str)
-	if rtype_str != "boss" and cave_script.is_open(coord, rtype_str):
-		var sky = preload("res://scripts/start_sky.gd").new()
-		sky.show_beam = (rtype_str == "start")
-		_room_props.add_child(sky)
-	_spawn_room_obstacles(room)
+	if rtype_str in ["outskirts", "village"]:
+		_build_entry_zone(rtype_str)
+	else:
+		RoomAmbience.build(_room_props, arena, coord, rtype_str)
+		var cave_script = preload("res://scripts/cave_decor.gd")
+		cave_script.build(_room_props, arena, coord, rtype_str)
+		if rtype_str != "boss" and cave_script.is_open(coord, rtype_str):
+			var sky = preload("res://scripts/start_sky.gd").new()
+			sky.show_beam = (rtype_str == "start")
+			_room_props.add_child(sky)
+		_spawn_room_obstacles(room)
 	_spawn_jars(room)
 	_juntar_obstaculos()
 
 	match room["type"]:
+		"outskirts":
+			arena.set_doors(conns, false, false)
+			enemies_left_label.text = "Cruza el camino hacia la entrada del pueblo"
+			_show_banner("— AFUERAS DEL PUEBLO —\nSigue el camino hacia el este", Color(0.82, 0.88, 0.58))
+		"village":
+			arena.set_doors(conns, false, false)
+			enemies_left_label.text = "El túnel del este conduce a la mazmorra"
+			_show_banner("— PUEBLO SUBTERRÁNEO —\nBusca el túnel de la mazmorra", Color(0.58, 0.82, 0.92))
 		"secret":
 			arena.set_doors(conns, false, boss_locked)
 			enemies_left_label.text = "Secreto descubierto"
@@ -801,12 +880,11 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 
 		"treasure":
 			arena.set_doors(conns, false, boss_locked)
-			var wid: String = room.get("chest_weapon", "crossbow")
 			_spawn_treasure_chest(Vector3(0, 0, -2.0), room["reward_taken"])
 			if not room["reward_taken"]:
-				enemies_left_label.text = "Cofre Único (Camina hacia el arma)"
-				_show_banner("✦ %s ✦\nArma del cofre: %s" % [room["name"], Player.WEAPON_DEFS[wid]["name"].to_upper()], Color(0.86, 0.42, 1.0))
-				_spawn_single_weapon_pedestal(wid, Vector3(0, 0, 0.4))
+				enemies_left_label.text = "Cofre Único (Camina hacia el núcleo)"
+				_show_banner("✦ %s ✦\nNúcleo de mejora de clase" % room["name"], Color(0.86, 0.42, 1.0))
+				_spawn_class_upgrade_pedestal(Vector3(0, 0, 0.4))
 			else:
 				enemies_left_label.text = "Cofre saqueado"
 
@@ -895,32 +973,17 @@ func _spawn_treasure_chest(pos: Vector3, is_opened: bool) -> void:
 	MeshFactory3D.add_box(lid, Vector3(2.24, 0.45, 1.44), Vector3(0, 0.22, 0.7), wood_mat)
 	MeshFactory3D.add_box(lid, Vector3(2.32, 0.14, 1.50), Vector3(0, 0.08, 0.7), gold_mat)
 
-func _spawn_single_weapon_pedestal(wid: String, pos: Vector3) -> void:
-	var col_map = {
-		"crossbow": Color(0.96, 0.90, 0.72),
-		"staff": Color(0.86, 0.36, 1.0),
-		"bell_shotgun": Color(1.0, 0.42, 0.24),
-	}
-	var col: Color = col_map.get(wid, Color(1.0, 0.85, 0.35))
-	var root = Node3D.new(); root.position = pos; _room_props.add_child(root)
+func _spawn_class_upgrade_pedestal(pos: Vector3) -> void:
+	var class_info: Dictionary = CharacterProfile.CLASS_INFO.get(player.weapon_class_id, CharacterProfile.CLASS_INFO["guitar"])
+	var color: Color = class_info["color"]
+	var root := Node3D.new()
+	root.position = pos
+	_room_props.add_child(root)
 	MeshFactory3D.add_cyl(root, 0.85, 1.0, 0.75, Vector3(0, 0.37, 0), PS2Materials.get_mat("stone_pillar"), 8)
 	MeshFactory3D.add_cyl(root, 0.92, 0.92, 0.14, Vector3(0, 0.78, 0), PS2Materials.get_mat("limbo_gold"), 8)
-	var wrig = MeshFactory3D.build_weapon_rig(wid)
-	var wn: Node3D = wrig["root"]
-	wn.position = Vector3(0, 1.65, 0); wn.scale = Vector3.ONE * 1.25
-	root.add_child(wn)
-	var halo = MeshInstance3D.new()
-	var pm = PlaneMesh.new(); pm.size = Vector2(3.4, 3.4)
-	halo.mesh = pm
-	var halo_key = col.to_html()
-	if not _ped_halo_mats.has(halo_key):
-		var m = PS2Materials.make_unshaded(Color(col.r, col.g, col.b, 0.42), true)
-		m.albedo_texture = PS2Materials.get_texture("shadow_blob")
-		_ped_halo_mats[halo_key] = m
-	halo.material_override = _ped_halo_mats[halo_key]
-	halo.position.y = 0.04
-	root.add_child(halo)
-	_active_pedestals.append({"kind": "weapon", "id": wid, "node": root, "item": wn, "pos": pos})
+	var core_material := PS2Materials.make_unshaded(color, true)
+	var core := MeshFactory3D.add_octa(root, 0.58, 1.25, Vector3(0, 1.75, 0), core_material)
+	_active_pedestals.append({"kind": "class_upgrade", "node": root, "item": core, "pos": pos})
 
 func _spawn_relic_pedestal(pos: Vector3) -> void:
 	var root = Node3D.new(); root.position = pos; _room_props.add_child(root)
@@ -1492,9 +1555,6 @@ func _skip_to_boss() -> void:
 			for _i in range(2): player.apply_upgrade("heal_and_hp")
 			player.apply_upgrade("pogo_shield")
 		else:
-			player.unlock_weapon("crossbow", false)
-			player.unlock_weapon("staff", false)
-			player.unlock_weapon("bell_shotgun", false)
 			for _i in range(2): player.apply_upgrade("faster_attack")
 			for _i in range(2): player.apply_upgrade("more_damage")
 			for _i in range(2): player.apply_upgrade("multishot")
@@ -1724,8 +1784,9 @@ func _on_boss_defeat_started(boss: Node3D) -> void:
 	is_victory = true; boss_hp_container.visible = false
 	if is_instance_valid(player):
 		# Gran recompensa de experiencia por derrotar al jefe final
-		Progression.add_exp(player.character_id, 150 + 40 * Progression.level_of(player.character_id))
-		_pending_stat_picks = Progression.pending(player.character_id)
+		Progression.add_exp(player.race_id, 150 + 40 * Progression.level_of(player.race_id))
+		player.sync_weapon_level()
+		_pending_stat_picks = Progression.pending(player.race_id)
 		_refresh_progress_hud()
 	if is_instance_valid(player): player.is_cinematic_frozen = true
 	for b in bullets_container.get_children():
@@ -1821,9 +1882,11 @@ func _on_boss_defeat_started(boss: Node3D) -> void:
 	_show_banner("// The Ar-CANgel MASACRADO //", Color(1.0, 0.25, 0.3))
 	SoundManager.play_victory()
 	await get_tree().create_timer(2.0).timeout
-	var char_name = Player.CHARACTERS[player.character_id]["name"] if is_instance_valid(player) and Player.CHARACTERS.has(player.character_id) else "GATO GUERRERO"
-	var char_level: int = Progression.level_of(player.character_id) if is_instance_valid(player) else 1
-	victory_stats.text = "Personaje: %s  (Nivel %d)\nPerros masacrados: %d\nEl santuario ha sido purificado en sangre." % [char_name, char_level, score]
+	var char_name = Player.CHARACTERS[player.race_id]["name"] if is_instance_valid(player) and Player.CHARACTERS.has(player.race_id) else "GATO GUERRERO"
+	var char_level: int = Progression.level_of(player.race_id) if is_instance_valid(player) else 1
+	victory_stats.text = "Personaje: %s  (Nivel %d)\nClase: %s · arma nivel %d\nPerros masacrados: %d\nEl santuario ha sido purificado en sangre." % [
+		char_name, char_level, CharacterProfile.display_class_name(player.weapon_class_id) if is_instance_valid(player) else "Guitarra",
+		player.weapon_level if is_instance_valid(player) else 1, score]
 	victory_panel.visible = true
 
 func _show_banner(text: String, col: Color = Color.WHITE) -> void:
@@ -1987,11 +2050,11 @@ func _show_floor_chain_sign(title_text: String, subtitle_text: String) -> void:
 func _refresh_progress_hud() -> void:
 	if not is_instance_valid(_level_label) or not is_instance_valid(player):
 		return
-	var cid: String = player.character_id
+	var cid: String = player.race_id
 	var d: Dictionary = Progression.get_data(cid)
 	var lv: int = Progression.level_of(cid)
-	_level_label.text = "Nv %d  XP %d/%d\nDaño %d  ·  Energía %d  ·  Resist. %d" % [
-		lv, int(d["xp"]), Progression.xp_needed(lv),
+	_level_label.text = "Nv %d  ·  Arma Nv %d\nXP %d/%d  ·  Daño %d  Energía %d  Resist. %d" % [
+		lv, player.weapon_level, int(d["xp"]), Progression.xp_needed(lv),
 		int(d["dmg"]), int(d["energy"]), int(d["res"])]
 
 func _toggle_minimap_big() -> void:
@@ -2021,7 +2084,7 @@ func _show_stat_choice() -> void:
 	if get_tree().paused:
 		return
 	_setup_stat_panel()
-	var cid: String = player.character_id
+	var cid: String = player.race_id
 	var cname: String = str(Player.CHARACTERS.get(cid, {}).get("name", cid.to_upper()))
 	var show_level: int = Progression.level_of(cid) - (_pending_stat_picks - 1)
 	_stat_panel.open(cname, show_level, Progression.get_data(cid).duplicate())
@@ -2029,8 +2092,8 @@ func _show_stat_choice() -> void:
 
 func _on_stat_chosen(kind: String) -> void:
 	if is_instance_valid(player):
-		Progression.choose_stat(player.character_id, kind)
-		_pending_stat_picks = Progression.pending(player.character_id)
+		Progression.choose_stat(player.race_id, kind)
+		_pending_stat_picks = Progression.pending(player.race_id)
 		player.on_stat_chosen(kind)
 		_refresh_progress_hud()
 	get_tree().paused = false
@@ -2119,8 +2182,9 @@ func _process_exp_orbs(delta: float) -> void:
 func _collect_exp_orb(value: int) -> void:
 	if not is_instance_valid(player):
 		return
-	var res: Dictionary = Progression.add_exp(player.character_id, value)
-	_pending_stat_picks = Progression.pending(player.character_id)
+	var res: Dictionary = Progression.add_exp(player.race_id, value)
+	player.sync_weapon_level()
+	_pending_stat_picks = Progression.pending(player.race_id)
 	_refresh_progress_hud()
 	if int(res.get("levels", 0)) > 0:
 		_show_banner("¡SUBISTE AL NIVEL %d!" % int(res["level"]), Color(1.0, 0.88, 0.35))
@@ -2243,6 +2307,8 @@ class DungeonMinimap extends Control:
 	func _room_color(r: Dictionary) -> Color:
 		var col := Color(0.24, 0.21, 0.28, 0.9)
 		match r["type"]:
+			"outskirts": col = Color(0.35, 0.62, 0.34, 0.95)
+			"village": col = Color(0.26, 0.58, 0.72, 0.95)
 			"start": col = Color(0.32, 0.44, 0.50, 0.95)
 			"treasure": col = Color(0.76, 0.34, 0.94, 0.95)
 			"shrine": col = Color(0.92, 0.72, 0.24, 0.95)
@@ -2474,28 +2540,21 @@ func _try_interact() -> void:
 		var ped = _active_pedestals[i]
 		if player.global_position.distance_to(ped["pos"]) < 2.4:
 			_hide_interact_prompt()
-			if ped["kind"] == "weapon":
-				_pickup_weapon_pedestal(ped, i)
+			if ped["kind"] == "class_upgrade":
+				_pickup_class_upgrade_pedestal(ped, i)
 			elif ped["kind"] == "relic":
 				_pickup_relic_pedestal(ped, i)
 			break
 
-func _pickup_weapon_pedestal(ped: Dictionary, idx: int) -> void:
+func _pickup_class_upgrade_pedestal(ped: Dictionary, idx: int) -> void:
 	rooms[current_coord]["reward_taken"] = true
-	if is_instance_valid(ped["node"]): ped["node"].queue_free()
+	if is_instance_valid(ped["node"]):
+		ped["node"].queue_free()
 	_active_pedestals.remove_at(idx)
-	if player.character_id == "pelu":
-		player.apply_upgrade("more_damage")
-		SoundManager.play_upgrade()
-		_show_banner("✦ PELU: +1 DAÑO DE BOLAS DE PELO ✦", Color(1.0, 0.68, 0.84))
-	elif player.character_id == "negro":
-		player.apply_upgrade("more_damage")
-		SoundManager.play_upgrade()
-		_show_banner("✦ NEGRO: +1 DAÑO ✦", Color(0.4, 1.0, 0.5))
-	else:
-		player.unlock_weapon(ped["id"], true)
-		SoundManager.play_upgrade()
-		_show_banner("✦ %s DESBLOQUEADA ✦\n[Q] o [1-4] para cambiar" % Player.WEAPON_DEFS[ped["id"]]["name"].to_upper(), Color(0.95, 0.82, 0.35))
+	player.apply_upgrade("more_damage")
+	SoundManager.play_upgrade()
+	var class_label := CharacterProfile.display_class_name(player.weapon_class_id).to_upper()
+	_show_banner("✦ %s MEJORADA: +1 DAÑO ✦" % class_label, Color(0.96, 0.78, 0.38))
 	enemies_left_label.text = "Cofre saqueado"
 
 func _pickup_relic_pedestal(ped: Dictionary, idx: int) -> void:

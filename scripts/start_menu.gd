@@ -149,6 +149,11 @@ var _cards: Array = []
 var _back_btn: _PillButton = null
 var _cta_btn: _PillButton = null
 var _back2_btn: _PillButton = null
+var _class_btn: _PillButton = null
+var _creator_btn: _PillButton = null
+var _creator_modal: Control = null
+var _creator_fields: Dictionary = {}
+var _creator_open: bool = false
 
 # --- Controles ---
 var _controls_modal: _DrawNode = null
@@ -174,8 +179,11 @@ func _ready() -> void:
 	# al volver de la partida la música está parada o es otra: poner la del menú
 	if not SoundManager.is_music_playing():
 		SoundManager.play_menu_music()
-	var initial: String = Player.selected_character if Player.CHARACTERS.has(Player.selected_character) else "cat"
+	CharacterProfile.get_profile(CharacterProfile.selected_race)
+	var initial: String = CharacterProfile.selected_race if Player.CHARACTERS.has(CharacterProfile.selected_race) else "cat"
 	_selected_char = initial
+	Player.selected_character = initial
+	Player.selected_weapon_class = str(CharacterProfile.get_profile(initial)["weapon_class"])
 	_refresh_char_ui()
 	_rebuild_char_preview(false)
 	_set_view(View.HOME, false)
@@ -323,6 +331,8 @@ func _select_character(char_id: String) -> void:
 		SoundManager.play_hit()
 	_selected_char = char_id
 	Player.selected_character = char_id
+	CharacterProfile.set_race(char_id)
+	Player.selected_weapon_class = str(CharacterProfile.get_profile(char_id)["weapon_class"])
 	if _ui_ready:
 		_refresh_char_ui()
 	_rebuild_char_preview(changed)
@@ -342,6 +352,7 @@ func _refresh_char_ui() -> void:
 		_rim_light.light_color = accent.lerp(Color(1.0, 0.28, 0.32), 0.2)
 	if is_instance_valid(_chars_chrome):
 		_chars_chrome.queue_redraw()
+	_refresh_creator_buttons()
 
 func _rebuild_char_preview(pop: bool) -> void:
 	if not is_instance_valid(_turntable):
@@ -352,18 +363,53 @@ func _rebuild_char_preview(pop: bool) -> void:
 	_char_preview.name = "CharPreview"
 	_turntable.add_child(_char_preview)
 	_cat_rig = MeshFactory3D.build_cat_rig(_selected_char)
+	var profile: Dictionary = CharacterProfile.get_profile(_selected_char)
+	CharacterProfile.apply_to_rig(_cat_rig, profile, _selected_char)
 	_char_preview.add_child(_cat_rig["root"])
-	if _selected_char == "catknight":
+	var class_id := str(profile["weapon_class"])
+	var class_scale := minf(1.0, 0.68 + 0.08 * float(mini(maxi(CharacterProfile.weapon_level(_selected_char) - 1, 0), 4)))
+	if class_id == "stand":
 		var stand: Node3D = load("res://scripts/catknight.gd").build_stand()["root"]
 		stand.position = Vector3(-0.75, -0.25, -0.45)
-		stand.scale = Vector3.ONE * 0.82
+		stand.scale = Vector3.ONE * 0.82 * class_scale
 		_char_preview.add_child(stand)
-	if _selected_char == "cat":
-		var g_rig = MeshFactory3D.build_guitar_rig()
-		var g_node: Node3D = g_rig["root"]
-		g_node.position = Vector3(0.32, 0.78, 0.14)
-		g_node.rotation_degrees = Vector3(12, -135, -18)
-		_char_preview.add_child(g_node)
+	elif class_id in ["guitar", "cannon", "magic"]:
+		var weapon_id := "guitar" if class_id == "guitar" else ("cannon" if class_id == "cannon" else "staff")
+		var weapon_rig: Dictionary = MeshFactory3D.build_weapon_rig(weapon_id)
+		var weapon_node: Node3D = weapon_rig["root"]
+		weapon_node.position = Vector3(0.32, 0.78, 0.14)
+		weapon_node.rotation_degrees = Vector3(12, -135, -18)
+		weapon_node.scale = Vector3.ONE * class_scale
+		_char_preview.add_child(weapon_node)
+	elif class_id == "sword":
+		var sword := load("res://scenes/diamond_sword.tscn").instantiate() as Node3D
+		sword.position = Vector3(0.34, 0.86, 0.10)
+		sword.rotation_degrees = Vector3(0.0, -30.0, 12.0)
+		sword.scale = Vector3.ONE * 0.72 * class_scale
+		_char_preview.add_child(sword)
+	elif class_id == "furball":
+		var furball := MeshInstance3D.new()
+		var furball_mesh := SphereMesh.new()
+		furball_mesh.radius = 0.16
+		furball_mesh.height = 0.30
+		furball.mesh = furball_mesh
+		furball.material_override = PS2Materials.make_unshaded(CharacterProfile.FUR_COLORS[int(profile["fur"])]["color"])
+		furball.position = Vector3(0.34, 0.85, 0.18)
+		furball.scale = Vector3.ONE * class_scale
+		_char_preview.add_child(furball)
+	elif class_id == "claws":
+		var claws := Node3D.new()
+		claws.scale = Vector3.ONE * class_scale
+		_char_preview.add_child(claws)
+		for side in [-1.0, 1.0]:
+			var claw := MeshInstance3D.new()
+			var claw_mesh := BoxMesh.new()
+			claw_mesh.size = Vector3(0.045, 0.25, 0.045)
+			claw.mesh = claw_mesh
+			claw.material_override = PS2Materials.get_mat("iron")
+			claw.position = Vector3(side * 0.32, 0.68, 0.28)
+			claw.rotation.z = side * deg_to_rad(20.0)
+			claws.add_child(claw)
 	if _cat_rig.has("tail") and is_instance_valid(_cat_rig["tail"]):
 		_cat_rig["tail"].rotation.x = 0.0
 	_cat_rig["body"].position.y = 0.68
@@ -395,13 +441,17 @@ func _input(event: InputEvent) -> void:
 		if consumed:
 			get_viewport().set_input_as_handled()
 		return
+	if _creator_open and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_close_creator()
+		get_viewport().set_input_as_handled()
+		return
 	if _controls_modal_open and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			_close_controls()
 			get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _playing or _controls_modal_open:
+	if _playing or _controls_modal_open or _creator_open:
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -495,9 +545,144 @@ func _refresh_bind_labels() -> void:
 func _on_button_hover() -> void:
 	SoundManager.play_hit()
 
-func _on_play_pressed() -> void:
-	if _playing or _controls_modal_open:
+func _build_creator_modal() -> void:
+	_creator_modal = Control.new()
+	_creator_modal.name = "CharacterCreator"
+	_creator_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_creator_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_creator_modal.visible = false
+	_creator_modal.z_index = 80
+	_ui_root.add_child(_creator_modal)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.01, 0.008, 0.02, 0.88)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_creator_modal.add_child(shade)
+
+	var panel := Panel.new()
+	panel.position = Vector2(286.0, 136.0)
+	panel.size = Vector2(452.0, 496.0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.045, 0.035, 0.07, 0.98)
+	panel_style.border_width_left = 2
+	panel_style.border_width_top = 2
+	panel_style.border_width_right = 2
+	panel_style.border_width_bottom = 2
+	panel_style.border_color = GOLD
+	panel.add_theme_stylebox_override("panel", panel_style)
+	_creator_modal.add_child(panel)
+
+	var title := Label.new()
+	title.text = "CREA TU GATITO"
+	title.position = Vector2(320.0, 160.0)
+	title.size = Vector2(384.0, 36.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", GOLD)
+	_creator_modal.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "La raza conserva su aspecto base; clase y cosméticos se guardan por raza."
+	subtitle.position = Vector2(326.0, 198.0)
+	subtitle.size = Vector2(372.0, 34.0)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_font_size_override("font_size", 12)
+	subtitle.add_theme_color_override("font_color", DIM)
+	_creator_modal.add_child(subtitle)
+
+	var row_y := 244.0
+	for field in ["weapon_class", "fur", "eyes", "ears", "clothes", "outfit"]:
+		var button := _PillButton.new()
+		button.position = Vector2(350.0, row_y)
+		button.size = Vector2(324.0, 48.0)
+		button.font_size = 13
+		button.accent = GOLD if field == "weapon_class" else CYAN
+		button.pressed.connect(_cycle_creator_field.bind(field))
+		button.mouse_entered.connect(_on_button_hover)
+		_creator_modal.add_child(button)
+		_creator_fields[field] = button
+		row_y += 56.0
+
+	var done := _PillButton.new()
+	done.text = "LISTO"
+	done.primary = true
+	done.font_size = 15
+	done.accent = GOLD
+	done.position = Vector2(414.0, 580.0)
+	done.size = Vector2(196.0, 42.0)
+	done.pressed.connect(_close_creator)
+	done.mouse_entered.connect(_on_button_hover)
+	_creator_modal.add_child(done)
+	_refresh_creator_buttons()
+
+func _open_creator() -> void:
+	if _creator_open:
 		return
+	_creator_open = true
+	_refresh_creator_buttons()
+	_creator_modal.visible = true
+	SoundManager.play_hit()
+
+func _close_creator() -> void:
+	_creator_open = false
+	if is_instance_valid(_creator_modal):
+		_creator_modal.visible = false
+	_refresh_char_ui()
+	SoundManager.play_hit()
+
+func _cycle_creator_field(field: String) -> void:
+	var profile: Dictionary = CharacterProfile.get_profile(_selected_char)
+	if field == "weapon_class":
+		var idx := CharacterProfile.CLASS_ORDER.find(str(profile[field]))
+		var next_class := CharacterProfile.CLASS_ORDER[posmod(idx + 1, CharacterProfile.CLASS_ORDER.size())]
+		CharacterProfile.set_field(_selected_char, field, next_class)
+		Player.selected_weapon_class = next_class
+	else:
+		var count := CharacterProfile.FUR_COLORS.size()
+		if field == "eyes":
+			count = CharacterProfile.EYE_COLORS.size()
+		elif field == "ears":
+			count = CharacterProfile.EAR_NAMES.size()
+		elif field == "clothes":
+			count = CharacterProfile.CLOTH_COLORS.size()
+		elif field == "outfit":
+			count = CharacterProfile.OUTFIT_NAMES.size()
+		CharacterProfile.set_field(_selected_char, field, posmod(int(profile[field]) + 1, count))
+	_refresh_creator_buttons()
+	_refresh_char_ui()
+	_rebuild_char_preview(true)
+	SoundManager.play_upgrade()
+
+func _refresh_creator_buttons() -> void:
+	if not is_instance_valid(_creator_modal):
+		return
+	var profile: Dictionary = CharacterProfile.get_profile(_selected_char)
+	var weapon_class := str(profile["weapon_class"])
+	var class_level := CharacterProfile.weapon_level(_selected_char)
+	var labels := {
+		"weapon_class": "CLASE: %s  ·  NIVEL %d" % [CharacterProfile.display_class_name(weapon_class), class_level],
+		"fur": "PELAJE: " + str(CharacterProfile.FUR_COLORS[int(profile["fur"])]["name"]),
+		"eyes": "OJOS: " + str(CharacterProfile.EYE_COLORS[int(profile["eyes"])]["name"]),
+		"ears": "OREJAS: " + str(CharacterProfile.EAR_NAMES[int(profile["ears"])]),
+		"clothes": "ROPA: " + str(CharacterProfile.CLOTH_COLORS[int(profile["clothes"])]["name"]),
+		"outfit": "PRENDA: " + str(CharacterProfile.OUTFIT_NAMES[int(profile["outfit"])]),
+	}
+	for field in labels:
+		var button: _PillButton = _creator_fields.get(field)
+		if is_instance_valid(button):
+			button.text = str(labels[field])
+			button.queue_redraw()
+	if is_instance_valid(_class_btn):
+		_class_btn.text = "CLASE: " + CharacterProfile.display_class_name(weapon_class)
+		_class_btn.queue_redraw()
+
+func _on_play_pressed() -> void:
+	if _playing or _controls_modal_open or _creator_open:
+		return
+	Player.selected_character = _selected_char
+	Player.selected_weapon_class = str(CharacterProfile.get_profile(_selected_char)["weapon_class"])
 	_playing = true
 	SoundManager.play_laser()
 	var overlay = preload("res://scripts/loading_overlay.gd").new()
@@ -704,6 +889,7 @@ func _build_ui() -> void:
 	_build_home_section()
 	_build_chars_section()
 	_build_controls_modal()
+	_build_creator_modal()
 
 func _make_label(text: String, pos: Vector2, size: Vector2, fs: int, col: Color, outline: Color = Color(0.04, 0.03, 0.06, 0.92), outline_sz: int = 6) -> Label:
 	var l := Label.new()
@@ -836,13 +1022,33 @@ func _build_chars_section() -> void:
 		card.accent = info["accent"]
 		card.stats = info["stats"]
 		card.position = Vector2(24.0, cy)
-		card.size = Vector2(286.0, 112.0)
-		card.scale = Vector2(0.87, 0.87)   # caben seis
+		card.size = Vector2(286.0, 96.0)
+		card.scale = Vector2(0.78, 0.78)   # deja espacio para el creador debajo
 		card.pressed.connect(_on_card_pressed.bind(id))
 		card.mouse_entered.connect(_on_card_hover.bind(id))
 		sec.add_child(card)
 		_cards.append(card)
-		cy += 99.0
+		cy += 87.0
+
+	_class_btn = _PillButton.new()
+	_class_btn.text = "CLASE"
+	_class_btn.accent = GOLD
+	_class_btn.font_size = 11
+	_class_btn.position = Vector2(24.0, 630.0)
+	_class_btn.size = Vector2(137.0, 36.0)
+	_class_btn.pressed.connect(_cycle_creator_field.bind("weapon_class"))
+	_class_btn.mouse_entered.connect(_on_button_hover)
+	sec.add_child(_class_btn)
+
+	_creator_btn = _PillButton.new()
+	_creator_btn.text = "ASPECTO"
+	_creator_btn.accent = CYAN
+	_creator_btn.font_size = 11
+	_creator_btn.position = Vector2(170.0, 630.0)
+	_creator_btn.size = Vector2(140.0, 36.0)
+	_creator_btn.pressed.connect(_open_creator)
+	_creator_btn.mouse_entered.connect(_on_button_hover)
+	sec.add_child(_creator_btn)
 
 	# CTA principal + volver (dentro del panel derecho)
 	_cta_btn = _PillButton.new()
