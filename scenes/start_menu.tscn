@@ -1,22 +1,10 @@
 [gd_scene format=3 uid="uid://deppx1byps0yl"]
 
-[ext_resource type="Script" uid="uid://b3cxj8ncgutul" path="res://scripts/start_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/menu2d.gd" id="1_menu"]
 
-[node name="StartMenu" type="Node3D" unique_id=1812195332]
-script = ExtResource("1_menu")
-
-[node name="PS2PostProcess" type="CanvasLayer" parent="." unique_id=1467876837]
-layer = 5
-
-[node name="VignetteRect" type="TextureRect" parent="PS2PostProcess" unique_id=1116757689]
-texture_filter = 1
+[node name="StartMenu" type="Control"]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-
-[node name="UI" type="CanvasLayer" parent="." unique_id=1369764336]
-layer = 10
+script = ExtResource("1_menu")
