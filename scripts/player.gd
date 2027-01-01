@@ -611,6 +611,7 @@ const WEAPON_DEFS = {
 const WEAPON_ORDER = ["guitar", "crossbow", "staff", "bell_shotgun"]
 var unlocked_weapons: Array[String] = ["guitar"]
 var current_weapon: String = "guitar"
+var _armas: Node = null
 
 var invuln_timer: float = 0.0
 var flash_timer: float = 0.0
@@ -928,6 +929,10 @@ func _ready() -> void:
 		weapon_changed.emit("", [])
 	else:
 		equip_weapon("guitar")
+
+	_armas = preload("res://scripts/armas.gd").new()
+	_armas.player = self
+	add_child.call_deferred(_armas)
 
 	hitbox_core = MeshInstance3D.new()
 	if _hitbox_mesh == null:
@@ -1329,7 +1334,7 @@ func _process(delta: float) -> void:
 		_process_negro_hakai(delta)
 
 	_perk_battery()
-	if Controls.is_shoot() and can_shoot:
+	if Controls.is_shoot() and can_shoot and _armas != null and _armas.lista():
 		if holding_bomb and bombs > 0:
 			_throw_bomb()
 		elif character_id == "pelu":
