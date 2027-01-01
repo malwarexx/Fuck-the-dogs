@@ -765,7 +765,7 @@ func _build_entry_zone(zone_type: String) -> void:
 		var leaves := PS2Materials.get_mat("dead_grass")
 		for x in [-24.0, -16.0, -8.0, 8.0, 16.0, 24.0]:
 			for side in [-1.0, 1.0]:
-				var z := side * 14.0
+				var z: float = side * 14.0
 				MeshFactory3D.add_cyl(_room_props, 0.20, 0.30, 2.8, Vector3(x, 1.4, z), bark, 5)
 				for layer in 3:
 					MeshFactory3D.add_box(_room_props, Vector3(2.2 - layer * 0.38, 1.1, 2.2 - layer * 0.38),
