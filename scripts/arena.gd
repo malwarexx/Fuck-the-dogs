@@ -3,14 +3,20 @@ class_name Arena
 
 # ==============================================================================
 # ARENA 3D DARK FANTASY PS2 AMPLIADA (PATIO GÓTICO + PUERTAS ISAAC + LIMBO)
-# - Tamaño ampliado: 62 × 40 unidades (HALF_X=31.0, HALF_Z=20.0)
+# - Tamaño ampliado: 62 × 40 unidades (half_x=31.0, half_z=20.0)
 # - 4 puertas cardinales (N/S/E/O) con rejas y sellos rúnicos
 # - Obstáculos/pilares/muros bajos variables por cuarto con colisión real
 # - 1 DirectionalLight3D sin sombras + halos falsos aditivos (60 FPS)
 # ==============================================================================
 
-const HALF_X: float = 31.0
-const HALF_Z: float = 20.0
+const BASE_HALF_X: float = 31.0
+const BASE_HALF_Z: float = 20.0
+var half_x: float = BASE_HALF_X
+var half_z: float = BASE_HALF_Z
+var zone_theme: String = "dungeon"
+static var active_half_x: float = BASE_HALF_X
+static var active_half_z: float = BASE_HALF_Z
+var _wall_bodies: Array = []
 const DOOR_WIDTH: float = 4.4
 const WALL_HEIGHT: float = 9.2
 const DOOR_HEIGHT: float = 3.8
@@ -129,13 +135,17 @@ func _setup_environment() -> void:
 	add_child(_hero_paint)
 
 func _setup_collision_walls() -> void:
+	for old in _wall_bodies:
+		if is_instance_valid(old):
+			old.queue_free()
+	_wall_bodies.clear()
 	var wall_defs = [
-		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, -(HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
-		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, (HALF_Z + 0.8)), "size": Vector3(HALF_X * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
-		{"pos": Vector3(-(HALF_X + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, HALF_Z * 2.0 + 3.2)},
-		{"pos": Vector3((HALF_X + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, HALF_Z * 2.0 + 3.2)},
+		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, -(half_z + 0.8)), "size": Vector3(half_x * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
+		{"pos": Vector3(0.0, WALL_HEIGHT * 0.5, (half_z + 0.8)), "size": Vector3(half_x * 2.0 + 3.2, WALL_HEIGHT, 1.4)},
+		{"pos": Vector3(-(half_x + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, half_z * 2.0 + 3.2)},
+		{"pos": Vector3((half_x + 0.8), WALL_HEIGHT * 0.5, 0.0), "size": Vector3(1.4, WALL_HEIGHT, half_z * 2.0 + 3.2)},
 		# Tope invisible sobre los muros para que nada salte fuera de la sala
-		{"pos": Vector3(0.0, 4.4, 0.0), "size": Vector3(HALF_X * 2.0 + 4.0, 0.4, HALF_Z * 2.0 + 4.0)},
+		{"pos": Vector3(0.0, 4.4, 0.0), "size": Vector3(half_x * 2.0 + 4.0, 0.4, half_z * 2.0 + 4.0)},
 	]
 	for w in wall_defs:
 		var body = StaticBody3D.new()
@@ -151,6 +161,89 @@ func _setup_collision_walls() -> void:
 			body.add_to_group("camera_ignore")   # el tope invisible no frena la cámara
 		body.add_child(col)
 		add_child(body)
+		_wall_bodies.append(body)
+
+# ==============================================================================
+# ZONAS DINÁMICAS: afueras / pueblo subterráneo / mazmorra
+# ==============================================================================
+func set_zone(theme: String, hx: float = BASE_HALF_X, hz: float = BASE_HALF_Z) -> void:
+	var dim_changed: bool = absf(hx - half_x) > 0.01 or absf(hz - half_z) > 0.01
+	var theme_changed: bool = theme != zone_theme
+	zone_theme = theme
+	half_x = hx
+	half_z = hz
+	active_half_x = hx
+	active_half_z = hz
+	if _in_limbo:
+		return
+	_apply_zone_environment(theme)
+	if dim_changed or theme_changed:
+		_rebuild_zone()
+
+func _rebuild_zone() -> void:
+	_setup_collision_walls()
+	for n in _torch_flames + _torch_pools:
+		if is_instance_valid(n):
+			n.queue_free()
+	_torch_flames.clear()
+	_torch_pools.clear()
+	if is_instance_valid(_courtyard_group):
+		remove_child(_courtyard_group)
+		_courtyard_group.queue_free()
+	for d in _doors.values():
+		var r = d.get("root")
+		if is_instance_valid(r):
+			remove_child(r)
+			r.queue_free()
+	_doors.clear()
+	_build_courtyard()
+	_build_doors()
+	if is_instance_valid(_obstacles_group):
+		move_child(_obstacles_group, get_child_count() - 1)
+
+func _apply_zone_environment(theme: String) -> void:
+	if env_res == null:
+		return
+	match theme:
+		"outskirts":
+			env_res.background_color = Color(0.09, 0.12, 0.22)
+			env_res.fog_light_color = Color(0.12, 0.15, 0.24)
+			env_res.fog_density = 0.007
+			env_res.ambient_light_color = Color(0.52, 0.56, 0.72)
+			env_res.ambient_light_energy = 1.75
+			if moon_light:
+				moon_light.light_color = Color(0.90, 0.94, 1.0)
+				moon_light.light_energy = 1.72
+			if _hero_light:
+				_hero_light.light_color = Color(1.0, 0.82, 0.58)
+				_hero_light.light_energy = 1.15
+				_hero_light.omni_range = 8.0
+		"town":
+			env_res.background_color = Color(0.035, 0.026, 0.024)
+			env_res.fog_light_color = Color(0.10, 0.07, 0.05)
+			env_res.fog_density = 0.020
+			env_res.ambient_light_color = Color(0.62, 0.46, 0.32)
+			env_res.ambient_light_energy = 1.42
+			if moon_light:
+				moon_light.light_color = Color(1.0, 0.72, 0.42)
+				moon_light.light_energy = 1.10
+			if _hero_light:
+				_hero_light.light_color = Color(1.0, 0.70, 0.38)
+				_hero_light.light_energy = 1.85
+				_hero_light.omni_range = 11.0
+		_:
+			env_res.background_color = Color(0.055, 0.052, 0.10)
+			env_res.fog_light_color = Color(0.085, 0.075, 0.14)
+			env_res.fog_density = 0.013
+			env_res.ambient_light_color = Color(0.44, 0.43, 0.64)
+			env_res.ambient_light_energy = 1.62
+			if moon_light:
+				moon_light.light_color = Color(1.0, 0.90, 0.80)
+				moon_light.light_energy = 1.68
+			if _hero_light:
+				_hero_light.light_color = Color(1.0, 0.68, 0.40)
+				_hero_light.light_energy = 1.4
+				_hero_light.omni_range = 9.0
 
 func _append_box_to_st(st: SurfaceTool, size: Vector3, xform: Transform3D) -> void:
 	var bm = BoxMesh.new(); bm.size = size
@@ -181,8 +274,8 @@ func _fade_walls() -> void:
 	var c := cam.global_position
 	var p := cat.global_position
 	var blocking := [
-		c.z < -HALF_Z and p.z < -HALF_Z + 6.0, c.z > HALF_Z and p.z > HALF_Z - 6.0,
-		c.x < -HALF_X and p.x < -HALF_X + 6.0, c.x > HALF_X and p.x > HALF_X - 6.0]
+		c.z < -half_z and p.z < -half_z + 6.0, c.z > half_z and p.z > half_z - 6.0,
+		c.x < -half_x and p.x < -half_x + 6.0, c.x > half_x and p.x > half_x - 6.0]
 	for k in 4:
 		var mat: StandardMaterial3D = _side_walls[k]
 		var faded: bool = mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -196,8 +289,25 @@ func _build_courtyard() -> void:
 	add_child(_courtyard_group)
 
 	var cobble_mat = PS2Materials.get_mat("cobble")
+	if zone_theme == "outskirts":
+		var gm = PS2Materials.get_mat("dead_grass").duplicate()
+		if gm is StandardMaterial3D:
+			(gm as StandardMaterial3D).albedo_color = Color(0.62, 0.80, 0.52)
+		cobble_mat = gm
+	elif zone_theme == "town":
+		var cm = PS2Materials.get_mat("cobble").duplicate()
+		if cm is StandardMaterial3D:
+			(cm as StandardMaterial3D).albedo_color = Color(0.86, 0.74, 0.60)
+		cobble_mat = cm
 	var grass_mat = PS2Materials.get_mat("dead_grass")
+	if zone_theme != "outskirts":
+		grass_mat = PS2Materials.get_mat("stone_wall")
 	var wall_mat = PS2Materials.get_mat("stone_wall")
+	if zone_theme == "outskirts":
+		var wm = PS2Materials.get_mat("stone_wall").duplicate()
+		if wm is StandardMaterial3D:
+			(wm as StandardMaterial3D).albedo_color = Color(0.72, 0.82, 0.68)
+		wall_mat = wm
 	var pillar_mat = PS2Materials.get_mat("stone_pillar")
 	var iron_mat = PS2Materials.get_mat("iron")
 	var bark_mat = PS2Materials.get_mat("bark")
@@ -213,7 +323,7 @@ func _build_courtyard() -> void:
 
 	var floor_mesh = MeshInstance3D.new()
 	var fm = PlaneMesh.new()
-	fm.size = Vector2(HALF_X * 2.0 + 0.6, HALF_Z * 2.0 + 0.6)
+	fm.size = Vector2(half_x * 2.0 + 0.6, half_z * 2.0 + 0.6)
 	floor_mesh.mesh = fm
 	floor_mesh.material_override = cobble_mat
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -235,9 +345,9 @@ func _build_courtyard() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		sides.append(st)
 	var gap_h = DOOR_WIDTH * 0.5
-	var n_seg = (HALF_X - gap_h)
-	var wall_z := HALF_Z + 0.8
-	var wall_x := HALF_X + 0.8
+	var n_seg = (half_x - gap_h)
+	var wall_z := half_z + 0.8
+	var wall_x := half_x + 0.8
 	var wh := WALL_HEIGHT
 	var wt := WALL_THICK
 	_append_box_to_st(sides[0], Vector3(n_seg, wh, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), wh * 0.5, -wall_z)))
@@ -245,18 +355,18 @@ func _build_courtyard() -> void:
 	# Remate almenado del muro norte y laterales
 	for sx in [-1.0, 1.0]:
 		for k in range(6):
-			var cx: float = sx * (gap_h + 2.0 + k * ((HALF_X - gap_h - 2.0) / 5.5))
+			var cx: float = sx * (gap_h + 2.0 + k * ((half_x - gap_h - 2.0) / 5.5))
 			_append_box_to_st(sides[0], Vector3(1.4, 0.55, wt + 0.25), Transform3D(Basis(), Vector3(cx, wh + 0.27, -wall_z)))
 	_append_box_to_st(sides[1], Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3(-(gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
 	_append_box_to_st(sides[1], Vector3(n_seg, LOW_WALL_SOUTH, wt), Transform3D(Basis(), Vector3((gap_h + n_seg * 0.5), LOW_WALL_SOUTH * 0.5, wall_z)))
-	var w_seg = (HALF_Z - gap_h)
+	var w_seg = (half_z - gap_h)
 	_append_box_to_st(sides[2], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
 	_append_box_to_st(sides[2], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(-wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
 	_append_box_to_st(sides[3], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, -(gap_h + w_seg * 0.5))))
 	_append_box_to_st(sides[3], Vector3(wt, wh, w_seg), Transform3D(Basis(), Vector3(wall_x, wh * 0.5, (gap_h + w_seg * 0.5))))
 	for sz in [-1.0, 1.0]:
 		for k in range(8):
-			var cz: float = sz * (gap_h + 1.6 + k * ((HALF_Z - gap_h - 1.6) / 7.5))
+			var cz: float = sz * (gap_h + 1.6 + k * ((half_z - gap_h - 1.6) / 7.5))
 			_append_box_to_st(sides[2], Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(-wall_x, wh + 0.27, cz)))
 			_append_box_to_st(sides[3], Vector3(wt + 0.25, 0.55, 1.4), Transform3D(Basis(), Vector3(wall_x, wh + 0.27, cz)))
 	_side_walls.clear()
@@ -272,11 +382,12 @@ func _build_courtyard() -> void:
 		if absf(rx) < gap_h + 0.6:
 			continue
 		_append_cyl_to_st(st_iron, 0.045, 0.045, 1.65, 4, Transform3D(Basis(), Vector3(rx, wh - 0.35, -wall_z)))
+	var bz_side: float = half_z * 0.52
 	var brazier_positions = [
-		Vector3(-23.5, 0, -HALF_Z + 1.1),
-		Vector3(23.5, 0, -HALF_Z + 1.1),
-		Vector3(-HALF_X + 1.2, 0, 10.5),
-		Vector3(HALF_X - 1.2, 0, 10.5),
+		Vector3(-(half_x - 7.5), 0, -half_z + 1.1),
+		Vector3(half_x - 7.5, 0, -half_z + 1.1),
+		Vector3(-half_x + 1.2, 0, bz_side),
+		Vector3(half_x - 1.2, 0, bz_side),
 	]
 	for bp in brazier_positions:
 		_append_cyl_to_st(st_iron, 0.42, 0.28, 0.85, 6, Transform3D(Basis(), bp + Vector3(0, 0.42, 0)))
@@ -301,19 +412,19 @@ func _build_courtyard() -> void:
 
 	var rng = RandomNumberGenerator.new(); rng.seed = 6661
 	for i in range(12):
-		var gx = rng.randf_range(-36.0, 36.0) if (i % 2 == 0) else ((-1.0 if i % 4 == 1 else 1.0) * rng.randf_range(HALF_X + 2.5, HALF_X + 7.5))
-		var gz = rng.randf_range(-28.0, -HALF_Z - 2.6) if (i % 2 == 0) else rng.randf_range(-18.0, 17.0)
+		var gx = rng.randf_range(-(half_x + 5.0), half_x + 5.0) if (i % 2 == 0) else ((-1.0 if i % 4 == 1 else 1.0) * rng.randf_range(half_x + 2.5, half_x + 7.5))
+		var gz = rng.randf_range(-(half_z + 8.0), -half_z - 2.6) if (i % 2 == 0) else rng.randf_range(-(half_z - 2.0), half_z - 3.0)
 		var rot = Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-6, 6)), deg_to_rad(rng.randf_range(-26, 26)), deg_to_rad(rng.randf_range(-9, 9))))
 		_append_box_to_st(st_stone, Vector3(rng.randf_range(0.8, 1.2), rng.randf_range(1.2, 2.0), 0.32), Transform3D(rot, Vector3(gx, 0.7, gz)))
 	_commit_st(_courtyard_group, st_stone, pillar_mat, "PillarsAndGravesBatched")
 
 	# Árboles muertos + poste cartel
 	var st_wood = SurfaceTool.new(); st_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_box_to_st(st_wood, Vector3(0.18, 1.7, 0.18), Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(-5.0))), Vector3(-11.0, 0.85, -(HALF_Z - 0.15))))
+	_append_box_to_st(st_wood, Vector3(0.18, 1.7, 0.18), Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(-5.0))), Vector3(-11.0, 0.85, -(half_z - 0.15))))
 	for i in range(28):
 		var side = i % 3
-		var tx = rng.randf_range(-45.0, 45.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(HALF_X + 7.0, HALF_X + 16.0))
-		var tz = rng.randf_range(-42.0, -HALF_Z - 7.0) if side == 0 else rng.randf_range(-27.0, 21.0)
+		var tx = rng.randf_range(-(half_x + 14.0), half_x + 14.0) if side == 0 else ((-1.0 if side == 1 else 1.0) * rng.randf_range(half_x + 7.0, half_x + 16.0))
+		var tz = rng.randf_range(-(half_z + 22.0), -half_z - 7.0) if side == 0 else rng.randf_range(-(half_z + 7.0), half_z + 1.0)
 		if side == 0 and absf(tx) < 20.0:
 			tx += 22.0 * (1.0 if tx >= 0.0 else -1.0)
 		var s = rng.randf_range(2.0, 3.1)
@@ -323,7 +434,7 @@ func _build_courtyard() -> void:
 		_append_cyl_to_st(st_wood, 0.08, 0.18, 2.6, 4, root_xf * Transform3D(Basis.from_euler(Vector3(-0.31, 0, 0.73)), Vector3(-1.0, 4.0, -0.3)))
 	_commit_st(_courtyard_group, st_wood, bark_mat, "DeadTreesBatched")
 
-	MeshFactory3D.add_box(_courtyard_group, Vector3(1.65, 0.82, 0.12), Vector3(-11.0, 1.75, -(HALF_Z - 0.12)), PS2Materials.get_mat("wood_sign"), Vector3(0, 8, -4))
+	MeshFactory3D.add_box(_courtyard_group, Vector3(1.65, 0.82, 0.12), Vector3(-11.0, 1.75, -(half_z - 0.12)), PS2Materials.get_mat("wood_sign"), Vector3(0, 8, -4))
 
 	var pool_mat = PS2Materials.get_mat("torch_pool")
 	var pool_mesh = PlaneMesh.new(); pool_mesh.size = Vector2(24.0, 24.0)
@@ -343,10 +454,10 @@ func _build_courtyard() -> void:
 # ==============================================================================
 func _build_doors() -> void:
 	var defs = {
-		"N": {"pos": Vector3(0, 0, -(HALF_Z + 0.8)), "yaw": 0.0},
-		"S": {"pos": Vector3(0, 0, (HALF_Z + 0.8)), "yaw": 180.0},
-		"W": {"pos": Vector3(-(HALF_X + 0.8), 0, 0), "yaw": 90.0},
-		"E": {"pos": Vector3((HALF_X + 0.8), 0, 0), "yaw": -90.0},
+		"N": {"pos": Vector3(0, 0, -(half_z + 0.8)), "yaw": 0.0},
+		"S": {"pos": Vector3(0, 0, (half_z + 0.8)), "yaw": 180.0},
+		"W": {"pos": Vector3(-(half_x + 0.8), 0, 0), "yaw": 90.0},
+		"E": {"pos": Vector3((half_x + 0.8), 0, 0), "yaw": -90.0},
 	}
 	var iron = PS2Materials.get_mat("iron")
 	var wall = PS2Materials.get_mat("stone_wall")
@@ -444,14 +555,14 @@ func set_doors(connections: Dictionary, locked: bool, boss_locked: bool = false)
 func check_door_trigger(player_pos: Vector3) -> String:
 	# Devuelve "N", "S", "E", "W" si el jugador cruza una puerta abierta
 	if absf(player_pos.x) < 1.9:
-		if player_pos.z < -(HALF_Z - 1.15) and _doors["N"]["is_open"]:
+		if player_pos.z < -(half_z - 1.15) and _doors["N"]["is_open"]:
 			return "N"
-		if player_pos.z > (HALF_Z - 1.15) and _doors["S"]["is_open"]:
+		if player_pos.z > (half_z - 1.15) and _doors["S"]["is_open"]:
 			return "S"
 	if absf(player_pos.z) < 1.9:
-		if player_pos.x < -(HALF_X - 1.15) and _doors["W"]["is_open"]:
+		if player_pos.x < -(half_x - 1.15) and _doors["W"]["is_open"]:
 			return "W"
-		if player_pos.x > (HALF_X - 1.15) and _doors["E"]["is_open"]:
+		if player_pos.x > (half_x - 1.15) and _doors["E"]["is_open"]:
 			return "E"
 	return ""
 
@@ -642,16 +753,16 @@ func prepare_limbo() -> void:
 	var shaft_mat = PS2Materials.get_mat("shaft_gold")
 
 	var f = MeshInstance3D.new()
-	var fm = BoxMesh.new(); fm.size = Vector3(HALF_X * 2.0 + 2.4, 1.2, HALF_Z * 2.0 + 2.4)
+	var fm = BoxMesh.new(); fm.size = Vector3(half_x * 2.0 + 2.4, 1.2, half_z * 2.0 + 2.4)
 	f.mesh = fm; f.material_override = floor_mat; f.position = Vector3(0.0, -0.6, 0.0)
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limbo_group.add_child(f)
 
 	var st_gold = SurfaceTool.new(); st_gold.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_box_to_st(st_gold, Vector3(HALF_X * 2.0 + 2.6, 0.35, 0.45), Transform3D(Basis(), Vector3(0, 0.15, -HALF_Z - 0.8)))
-	_append_box_to_st(st_gold, Vector3(HALF_X * 2.0 + 2.6, 0.35, 0.45), Transform3D(Basis(), Vector3(0, 0.15, HALF_Z + 0.8)))
-	_append_box_to_st(st_gold, Vector3(0.45, 0.35, HALF_Z * 2.0 + 2.4), Transform3D(Basis(), Vector3(-HALF_X - 0.8, 0.15, 0)))
-	_append_box_to_st(st_gold, Vector3(0.45, 0.35, HALF_Z * 2.0 + 2.4), Transform3D(Basis(), Vector3(HALF_X + 0.8, 0.15, 0)))
+	_append_box_to_st(st_gold, Vector3(half_x * 2.0 + 2.6, 0.35, 0.45), Transform3D(Basis(), Vector3(0, 0.15, -half_z - 0.8)))
+	_append_box_to_st(st_gold, Vector3(half_x * 2.0 + 2.6, 0.35, 0.45), Transform3D(Basis(), Vector3(0, 0.15, half_z + 0.8)))
+	_append_box_to_st(st_gold, Vector3(0.45, 0.35, half_z * 2.0 + 2.4), Transform3D(Basis(), Vector3(-half_x - 0.8, 0.15, 0)))
+	_append_box_to_st(st_gold, Vector3(0.45, 0.35, half_z * 2.0 + 2.4), Transform3D(Basis(), Vector3(half_x + 0.8, 0.15, 0)))
 
 	var st_pil = SurfaceTool.new(); st_pil.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_shaft = SurfaceTool.new(); st_shaft.begin(Mesh.PRIMITIVE_TRIANGLES)

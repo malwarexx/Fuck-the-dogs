@@ -8,8 +8,10 @@ static var _mats: Dictionary = {}
 static var _tuft: ArrayMesh = null
 
 static func is_open(coord: Vector2i, type: String) -> bool:
-	if type == "start":
+	if type == "outskirts":
 		return true
+	if type == "start" or type == "town":
+		return false
 	if type == "secret":
 		return false
 	return absi(hash(str(coord))) % 4 == 0
@@ -88,8 +90,8 @@ static func _branch(bag: Dictionary, rng: RandomNumberGenerator, start: Vector3,
 
 # Punto pegado a una pared (lejos de las puertas), y hacia dónde queda el centro
 static func _edge(rng: RandomNumberGenerator, inset: float) -> Array:
-	var hx: float = Arena.HALF_X - inset
-	var hz: float = Arena.HALF_Z - inset
+	var hx: float = Arena.active_half_x - inset
+	var hz: float = Arena.active_half_z - inset
 	var side := rng.randi_range(0, 3)
 	var along := rng.randf_range(5.0, 1.0 * (hx if side < 2 else hz) - 1.0) * (-1.0 if rng.randf() < 0.5 else 1.0)
 	match side:
@@ -105,8 +107,8 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 	rng.seed = hash(str(coord)) + 913
 	var open := is_open(coord, type)
 	var bag: Dictionary = {}
-	var hx: float = Arena.HALF_X
-	var hz: float = Arena.HALF_Z
+	var hx: float = Arena.active_half_x
+	var hz: float = Arena.active_half_z
 
 	if not open:
 		# techo de roca: solo se ve desde abajo
@@ -203,7 +205,7 @@ static func _grass(parent: Node3D, rng: RandomNumberGenerator) -> void:
 	mm.mesh = _tuft
 	mm.instance_count = 2600
 	for i in mm.instance_count:
-		var pos := Vector3(rng.randf_range(-Arena.HALF_X, Arena.HALF_X), 0.01, rng.randf_range(-Arena.HALF_Z, Arena.HALF_Z))
+		var pos := Vector3(rng.randf_range(-Arena.active_half_x, Arena.active_half_x), 0.01, rng.randf_range(-Arena.active_half_z, Arena.active_half_z))
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.35))
 		mm.set_instance_transform(i, Transform3D(basis, pos))
 	var node := MultiMeshInstance3D.new()

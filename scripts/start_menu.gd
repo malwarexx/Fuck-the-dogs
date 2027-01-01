@@ -20,7 +20,7 @@ const CREAM: Color = Color(0.95, 0.91, 0.84)
 const DIM: Color = Color(0.64, 0.60, 0.64)
 const CYAN: Color = Color(0.38, 0.84, 1.0)
 
-const CHAR_ORDER: Array[String] = ["cat", "pelu", "negro", "diamond", "mago", "catknight"]
+const CHAR_ORDER: Array[String] = ["cat", "catknight", "pelu", "negro", "mago"]
 
 # Panel derecho de personajes (coordenadas base 1024x768)
 const PANEL_RECT: Rect2 = Rect2(716.0, 100.0, 292.0, 606.0)
@@ -29,9 +29,9 @@ const MODAL_RECT: Rect2 = Rect2(116.0, 126.0, 792.0, 512.0)
 
 const CHAR_INFO: Dictionary = {
 	"catknight": {
-		"short": "CATKNIGHT",
-		"name": "CATKNIGHT",
-		"role": "Gatito con stand",
+		"short": "ESTANDARTE",
+		"name": "EL ESTANDARTE",
+		"role": "Clase · Stand de esgrima",
 		"accent": Color(0.45, 0.70, 1.0),
 		"desc": "Un michi clarito aparentemente normal. Detrás de él pelea su stand, un maestro de esgrima.",
 		"stats": [["VIDA", 4], ["DAÑO", 4], ["VELOCIDAD", 4], ["ALCANCE", 3]],
@@ -41,9 +41,9 @@ const CHAR_INFO: Dictionary = {
 		],
 	},
 	"mago": {
-		"short": "CHOCOLATE",
-		"name": "CHOCOLATE",
-		"role": "Hechicero orejón",
+		"short": "GRIMORIO",
+		"name": "GRIMORIO",
+		"role": "Clase · Magia rúnica",
 		"accent": Color(0.72, 0.48, 1.0),
 		"desc": "Michi mago color chocolate. Solo ataca con las runas de su grimorio y combina hasta dos.",
 		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
@@ -53,9 +53,9 @@ const CHAR_INFO: Dictionary = {
 		],
 	},
 	"cat": {
-		"short": "GATILLO",
-		"name": "GATILLO GUERRERO",
-		"role": "Es un imbecil",
+		"short": "ESTRADA",
+		"name": "LA ESTRADA",
+		"role": "Clase · Guitarra y cañón",
 		"accent": Color(0.98, 0.32, 0.36),
 		"desc": "Este imbecil de mierdihna dispara con su rasho laser DEAA y puede llevar 4 armas: guitarra, ballesta, báculo y campanas.",
 		"stats": [["VIDA", 3], ["DAÑO", 4], ["VELOCIDAD", 3], ["ALCANCE", 5]],
@@ -66,9 +66,9 @@ const CHAR_INFO: Dictionary = {
 		],
 	},
 	"pelu": {
-		"short": "PELU",
-		"name": "PELU",
-		"role": "GATA PELOTUDA",
+		"short": "MADEJA",
+		"name": "MADEJA",
+		"role": "Clase · Bolas de pelo",
 		"accent": Color(1.0, 0.54, 0.76),
 		"desc": "Esta gata pelotuda se atraganta con sus propias bolas de pelo y te las lanza, cada tercer impacto te muerde tambien la HDP.",
 		"stats": [["VIDA", 4], ["DAÑO", 4], ["VELOCIDAD", 2], ["ALCANCE", 4]],
@@ -78,9 +78,9 @@ const CHAR_INFO: Dictionary = {
 		],
 	},
 	"negro": {
-		"short": "NEGRO",
-		"name": "NEGRO",
-		"role": "GATO ROMPE BOLAS",
+		"short": "FILO NEGRO",
+		"name": "FILO NEGRO",
+		"role": "Clase · Garras y sombras",
 		"accent": Color(0.36, 0.94, 0.62),
 		"desc": "Gato negro de mrd, se la pasa maullando toda la noche como imbecil, por cierto este gato ataca con sus garras cuerpo a cuerpo.",
 		"stats": [["VIDA", 3], ["DAÑO", 5], ["VELOCIDAD", 4], ["ALCANCE", 2]],
@@ -149,6 +149,15 @@ var _cards: Array = []
 var _back_btn: _PillButton = null
 var _cta_btn: _PillButton = null
 var _back2_btn: _PillButton = null
+# --- Creador de personaje ---
+var _creator_btn: _PillButton = null
+var _creator_overlay: Control = null
+var _creator_chrome: _DrawNode = null
+var _creator_open: bool = false
+var _creator_rows: Dictionary = {}
+var _creator_play_btn: _PillButton = null
+var _creator_back_btn: _PillButton = null
+var _creator_rand_btn: _PillButton = null
 
 # --- Controles ---
 var _controls_modal: _DrawNode = null
@@ -174,10 +183,17 @@ func _ready() -> void:
 	# al volver de la partida la música está parada o es otra: poner la del menú
 	if not SoundManager.is_music_playing():
 		SoundManager.play_menu_music()
-	var initial: String = Player.selected_character if Player.CHARACTERS.has(Player.selected_character) else "cat"
+	var initial: String = CatCreator.get_class_id()
+	if not CHAR_INFO.has(initial):
+		initial = Player.selected_character if Player.CHARACTERS.has(Player.selected_character) else "cat"
+	if not CHAR_INFO.has(initial):
+		initial = "cat"
 	_selected_char = initial
+	Player.selected_character = initial
+	CatCreator.set_class_id(initial)
 	_refresh_char_ui()
 	_rebuild_char_preview(false)
+	_refresh_creator_ui()
 	_set_view(View.HOME, false)
 	var vig = get_node_or_null("PS2PostProcess/VignetteRect") as TextureRect
 	if vig:
@@ -201,6 +217,10 @@ func _ready() -> void:
 # ==============================================================================
 
 func _set_view(v: int, animate: bool) -> void:
+	if v != View.CHARS and _creator_open:
+		_creator_open = false
+		if is_instance_valid(_creator_overlay):
+			_creator_overlay.visible = false
 	_view = v
 	var show_chars: bool = (v == View.CHARS)
 	_sec_show[_home_section] = not show_chars
@@ -259,9 +279,10 @@ func _apply_cam_x(x: float) -> void:
 # --- Llamadas del harness / botones ---
 
 func _open_characters() -> void:
-	if _controls_modal_open or _view == View.CHARS or _playing:
+	if _controls_modal_open or _view == View.CHARS or _playing or _creator_open:
 		return
 	SoundManager.play_hit()
+	_refresh_creator_ui()
 	_set_view(View.CHARS, true)
 
 func _open_home() -> void:
@@ -323,8 +344,10 @@ func _select_character(char_id: String) -> void:
 		SoundManager.play_hit()
 	_selected_char = char_id
 	Player.selected_character = char_id
+	CatCreator.set_class_id(char_id)
 	if _ui_ready:
 		_refresh_char_ui()
+		_refresh_creator_ui()
 	_rebuild_char_preview(changed)
 
 func _refresh_char_ui() -> void:
@@ -351,7 +374,11 @@ func _rebuild_char_preview(pop: bool) -> void:
 	_char_preview = Node3D.new()
 	_char_preview.name = "CharPreview"
 	_turntable.add_child(_char_preview)
-	_cat_rig = MeshFactory3D.build_cat_rig(_selected_char)
+	var cc_cfg: Dictionary = CatCreator.get_cfg()
+	var cc_race: String = str(cc_cfg.get("race", "cat"))
+	if not CatCreator.RAZAS.has(cc_race):
+		cc_race = "cat"
+	_cat_rig = MeshFactory3D.build_cat_rig(cc_race, _selected_char, cc_cfg)
 	_char_preview.add_child(_cat_rig["root"])
 	if _selected_char == "catknight":
 		var stand: Node3D = load("res://scripts/catknight.gd").build_stand()["root"]
@@ -364,6 +391,7 @@ func _rebuild_char_preview(pop: bool) -> void:
 		g_node.position = Vector3(0.32, 0.78, 0.14)
 		g_node.rotation_degrees = Vector3(12, -135, -18)
 		_char_preview.add_child(g_node)
+
 	if _cat_rig.has("tail") and is_instance_valid(_cat_rig["tail"]):
 		_cat_rig["tail"].rotation.x = 0.0
 	_cat_rig["body"].position.y = 0.68
@@ -406,6 +434,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var kc: int = event.keycode
+	if _creator_open and _view == View.CHARS:
+		if kc == KEY_ESCAPE or kc == KEY_BACKSPACE:
+			get_viewport().set_input_as_handled()
+			_close_creator()
+		elif kc == KEY_LEFT or kc == KEY_A:
+			get_viewport().set_input_as_handled()
+			_creator_step("race", -1)
+		elif kc == KEY_RIGHT or kc == KEY_D:
+			get_viewport().set_input_as_handled()
+			_creator_step("race", 1)
+		elif kc == KEY_UP or kc == KEY_W:
+			get_viewport().set_input_as_handled()
+			_creator_step("class", -1)
+		elif kc == KEY_DOWN or kc == KEY_S:
+			get_viewport().set_input_as_handled()
+			_creator_step("class", 1)
+		elif kc == KEY_ENTER or kc == KEY_KP_ENTER or kc == KEY_SPACE:
+			get_viewport().set_input_as_handled()
+			_on_play_pressed()
+		return
 	if _view == View.HOME:
 		if kc == KEY_UP or kc == KEY_W:
 			_home_focus = posmod(_home_focus - 1, _home_buttons.size())
@@ -844,12 +892,22 @@ func _build_chars_section() -> void:
 		_cards.append(card)
 		cy += 99.0
 
-	# CTA principal + volver (dentro del panel derecho)
+	# CTA principal + creador + volver (dentro del panel derecho)
+	_creator_btn = _PillButton.new()
+	_creator_btn.text = "CREAR PERSONAJE"
+	_creator_btn.accent = CYAN
+	_creator_btn.font_size = 13
+	_creator_btn.position = PANEL_RECT.position + Vector2(16.0, 486.0)
+	_creator_btn.size = Vector2(260.0, 38.0)
+	_creator_btn.pressed.connect(_open_creator)
+	_creator_btn.mouse_entered.connect(_on_button_hover)
+	sec.add_child(_creator_btn)
+
 	_cta_btn = _PillButton.new()
 	_cta_btn.primary = true
 	_cta_btn.font_size = 17
 	_cta_btn.accent = CHAR_INFO["cat"]["accent"]
-	_cta_btn.position = PANEL_RECT.position + Vector2(16.0, 504.0)
+	_cta_btn.position = PANEL_RECT.position + Vector2(16.0, 528.0)
 	_cta_btn.size = Vector2(260.0, 46.0)
 	_cta_btn.pressed.connect(_on_play_pressed)
 	_cta_btn.mouse_entered.connect(_on_button_hover)
@@ -859,11 +917,209 @@ func _build_chars_section() -> void:
 	_back2_btn.text = "VOLVER AL MENÚ"
 	_back2_btn.accent = GOLD
 	_back2_btn.font_size = 12
-	_back2_btn.position = PANEL_RECT.position + Vector2(16.0, 558.0)
-	_back2_btn.size = Vector2(260.0, 34.0)
+	_back2_btn.position = PANEL_RECT.position + Vector2(16.0, 578.0)
+	_back2_btn.size = Vector2(260.0, 30.0)
 	_back2_btn.pressed.connect(_open_home)
 	_back2_btn.mouse_entered.connect(_on_button_hover)
 	sec.add_child(_back2_btn)
+
+	_build_creator_overlay()
+
+# ==============================================================================
+# CREADOR DE PERSONAJE (raza + ojos + pelo + orejas + ropa + clase)
+# ==============================================================================
+
+func _build_creator_overlay() -> void:
+	_creator_overlay = Control.new()
+	_creator_overlay.name = "CreatorOverlay"
+	_creator_overlay.size = Vector2(W, H)
+	_creator_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_creator_overlay.visible = false
+	_chars_section.add_child(_creator_overlay)
+
+	_creator_chrome = _DrawNode.new()
+	_creator_chrome.position = Vector2.ZERO
+	_creator_chrome.size = Vector2(W, H)
+	_creator_chrome.on_draw = _draw_creator_chrome
+	_creator_overlay.add_child(_creator_chrome)
+
+	var row_defs: Array = [
+		["race", "RAZA"], ["class", "CLASE"], ["eyes", "OJOS"],
+		["fur", "PELO"], ["ears", "OREJAS"], ["outfit", "ROPA"],
+	]
+	var ry: float = 132.0
+	for rd in row_defs:
+		var key: String = rd[0]
+		var prev := _PillButton.new()
+		prev.text = "<"
+		prev.accent = GOLD
+		prev.font_size = 14
+		prev.position = Vector2(34.0, ry)
+		prev.size = Vector2(34.0, 38.0)
+		prev.pressed.connect(_creator_step.bind(key, -1))
+		prev.mouse_entered.connect(_on_button_hover)
+		_creator_overlay.add_child(prev)
+
+		var main := _PillButton.new()
+		main.text = String(rd[1])
+		main.accent = CREAM
+		main.font_size = 12
+		main.position = Vector2(72.0, ry)
+		main.size = Vector2(236.0, 38.0)
+		main.pressed.connect(_creator_step.bind(key, 1))
+		main.mouse_entered.connect(_on_button_hover)
+		_creator_overlay.add_child(main)
+
+		var next := _PillButton.new()
+		next.text = ">"
+		next.accent = GOLD
+		next.font_size = 14
+		next.position = Vector2(312.0, ry)
+		next.size = Vector2(30.0, 38.0)
+		next.pressed.connect(_creator_step.bind(key, 1))
+		next.mouse_entered.connect(_on_button_hover)
+		_creator_overlay.add_child(next)
+
+		_creator_rows[key] = {"main": main, "prev": prev, "next": next}
+		ry += 52.0
+
+	_creator_rand_btn = _PillButton.new()
+	_creator_rand_btn.text = "ALEATORIO"
+	_creator_rand_btn.accent = CYAN
+	_creator_rand_btn.font_size = 12
+	_creator_rand_btn.position = Vector2(38.0, 470.0)
+	_creator_rand_btn.size = Vector2(126.0, 38.0)
+	_creator_rand_btn.pressed.connect(_creator_randomize)
+	_creator_rand_btn.mouse_entered.connect(_on_button_hover)
+	_creator_overlay.add_child(_creator_rand_btn)
+
+	_creator_play_btn = _PillButton.new()
+	_creator_play_btn.text = "JUGAR"
+	_creator_play_btn.primary = true
+	_creator_play_btn.accent = GOLD
+	_creator_play_btn.font_size = 15
+	_creator_play_btn.position = Vector2(176.0, 470.0)
+	_creator_play_btn.size = Vector2(150.0, 38.0)
+	_creator_play_btn.pressed.connect(_on_play_pressed)
+	_creator_play_btn.mouse_entered.connect(_on_button_hover)
+	_creator_overlay.add_child(_creator_play_btn)
+
+	_creator_back_btn = _PillButton.new()
+	_creator_back_btn.text = "VOLVER A CLASES"
+	_creator_back_btn.accent = GOLD
+	_creator_back_btn.font_size = 12
+	_creator_back_btn.position = Vector2(38.0, 520.0)
+	_creator_back_btn.size = Vector2(288.0, 34.0)
+	_creator_back_btn.pressed.connect(_close_creator)
+	_creator_back_btn.mouse_entered.connect(_on_button_hover)
+	_creator_overlay.add_child(_creator_back_btn)
+
+func _open_creator() -> void:
+	if _controls_modal_open or _playing or _view != View.CHARS or _creator_open:
+		return
+	_creator_open = true
+	if is_instance_valid(_creator_overlay):
+		_creator_overlay.visible = true
+	SoundManager.play_hit()
+	_refresh_creator_ui()
+	_rebuild_char_preview(true)
+
+func _close_creator() -> void:
+	if not _creator_open:
+		return
+	_creator_open = false
+	if is_instance_valid(_creator_overlay):
+		_creator_overlay.visible = false
+	SoundManager.play_hit()
+	_refresh_char_ui()
+	_refresh_creator_ui()
+	_rebuild_char_preview(false)
+
+func _creator_step(key: String, step: int) -> void:
+	if _playing:
+		return
+	SoundManager.play_hit()
+	if key == "class":
+		var nxt: String = CatCreator.cycle("class", step)
+		if CHAR_INFO.has(nxt):
+			_select_character(nxt)
+		return
+	CatCreator.cycle(key, step)
+	_refresh_creator_ui()
+	_rebuild_char_preview(true)
+
+func _creator_randomize() -> void:
+	if _playing:
+		return
+	SoundManager.play_hit()
+	CatCreator.set_race(CatCreator.RACE_ORDER[randi() % CatCreator.RACE_ORDER.size()])
+	CatCreator.set_choice("eyes", CatCreator.EYE_ORDER[randi() % CatCreator.EYE_ORDER.size()])
+	CatCreator.set_choice("fur", CatCreator.FUR_ORDER[randi() % CatCreator.FUR_ORDER.size()])
+	CatCreator.set_choice("ears", CatCreator.EAR_ORDER[randi() % CatCreator.EAR_ORDER.size()])
+	CatCreator.set_choice("outfit", CatCreator.OUTFIT_ORDER[randi() % CatCreator.OUTFIT_ORDER.size()])
+	var nxt_class: String = CatCreator.CLASS_ORDER[randi() % CatCreator.CLASS_ORDER.size()]
+	CatCreator.set_class_id(nxt_class)
+	if CHAR_INFO.has(nxt_class):
+		_select_character(nxt_class)
+	else:
+		_refresh_creator_ui()
+		_rebuild_char_preview(true)
+
+func _refresh_creator_ui() -> void:
+	if _creator_rows.is_empty():
+		return
+	var cc: Dictionary = CatCreator.get_cfg()
+	var race_id: String = str(cc.get("race", "cat"))
+	var class_id: String = str(cc.get("class", "cat"))
+	var eyes: String = str(cc.get("eyes", "original"))
+	var fur: String = str(cc.get("fur", "original"))
+	var ears: String = str(cc.get("ears", "normales"))
+	var outfit: String = str(cc.get("outfit", "auto"))
+	var texts: Dictionary = {
+		"race": "RAZA: " + str(CatCreator.RAZAS.get(race_id, {}).get("name", race_id)).to_upper(),
+		"class": "CLASE: " + CatCreator.class_name_of(class_id) + " · " + CatCreator.tier_label(class_id).to_upper(),
+		"eyes": "OJOS: " + str(CatCreator.EYE_COLORS.get(eyes, {}).get("name", eyes)).to_upper(),
+		"fur": "PELO: " + str(CatCreator.FUR_COLORS.get(fur, {}).get("name", fur)).to_upper(),
+		"ears": "OREJAS: " + str(CatCreator.EAR_TYPES.get(ears, {}).get("name", ears)).to_upper(),
+		"outfit": "ROPA: " + str(CatCreator.OUTFITS.get(outfit, {}).get("name", outfit)).to_upper(),
+	}
+	for key in _creator_rows.keys():
+		var row: Dictionary = _creator_rows[key]
+		var main: _PillButton = row.get("main")
+		if is_instance_valid(main):
+			main.text = str(texts.get(key, key))
+			main.queue_redraw()
+	if is_instance_valid(_creator_chrome):
+		_creator_chrome.queue_redraw()
+
+func _draw_creator_chrome(ci: _DrawNode) -> void:
+	var ink := Color(0.02, 0.016, 0.034)
+	# Panel izquierdo translúcido para dejar ver el gato en el centro
+	ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(360, 0), Vector2(360, H), Vector2(0, H)]),
+		PackedColorArray([Color(ink.r, ink.g, ink.b, 0.90), Color(ink.r, ink.g, ink.b, 0.72), Color(ink.r, ink.g, ink.b, 0.82), Color(ink.r, ink.g, ink.b, 0.92)]))
+	ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, 96), Vector2(0, 96)]),
+		PackedColorArray([Color(ink.r, ink.g, ink.b, 0.88), Color(ink.r, ink.g, ink.b, 0.88), Color(ink.r, ink.g, ink.b, 0.0), Color(ink.r, ink.g, ink.b, 0.0)]))
+	ci.draw_rect(Rect2(24, 96, 3, 520), Color(CYAN.r, CYAN.g, CYAN.b, 0.75))
+	ci.draw_rect(Rect2(24, 96, 3, 90), GOLD)
+	var title: String = "CREADOR DE PERSONAJE"
+	ci.tq_clear()
+	ci.tq_spaced_center(W * 0.5, 50.0, title, 28, Color(0.98, 0.86, 0.58), 5.0)
+	ci.tq_spaced_center(W * 0.5, 72.0, "RAZA + APARIENCIA + CLASE", 10, Color(0.72, 0.68, 0.72, 0.95), 2.4)
+	ci.tq_spaced(Vector2(38, 118), "PERSONALIZÁ A TU GATO", 10, Color(GOLD.r, GOLD.g, GOLD.b, 0.90), 1.8)
+	var cc: Dictionary = CatCreator.get_cfg()
+	var class_id: String = str(cc.get("class", "cat"))
+	var rname: String = str(CatCreator.RAZAS.get(str(cc.get("race", "cat")), {}).get("name", ""))
+	var rdesc: String = str(CatCreator.RAZAS.get(str(cc.get("race", "cat")), {}).get("desc", ""))
+	var cname: String = CatCreator.class_name_of(class_id)
+	var tier: String = CatCreator.tier_label(class_id)
+	ci.tq_str(Vector2(38, 584), "RAZA: " + rname.to_upper(), 11, Color(0.92, 0.88, 0.82))
+	ci.tq_multi(Vector2(38, 600), rdesc, 274.0, 9, 2, Color(0.72, 0.68, 0.72))
+	ci.tq_str(Vector2(38, 634), "CLASE: " + cname + " [" + tier + "]", 11, Color(CYAN.r, CYAN.g, CYAN.b, 0.95))
+	var mum: int = Progression.level_of(class_id)
+	var mult: float = CatCreator.class_power_mult(mum)
+	ci.tq_multi(Vector2(38, 650), "Nivel %d · daño de clase x%.2f. Subí de nivel para mejorar la clase." % [mum, mult], 274.0, 9, 2, Color(0.72, 0.68, 0.72))
+	ci.tq_spaced(Vector2(38, 694), "A / D CAMBIAR CLASE   ·   ESC VOLVER", 8, Color(0.60, 0.58, 0.64, 0.9), 1.2)
+	ci.flush_text()
 
 func _build_controls_modal() -> void:
 	_controls_modal = _DrawNode.new()

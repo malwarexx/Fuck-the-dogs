@@ -477,6 +477,8 @@ func _bolts(spell: Dictionary) -> void:
 		extra_orbs += 1
 	var count: int = int(spell["orbs"]) + extra_orbs
 	var base_dmg: int = maxi(1, int(floor(float(int(spell["damage"]) + maxi(bonus, 0)) * player.homing_dmg_mult)))
+	if player.has_method("class_dmg"):
+		base_dmg = player.class_dmg(base_dmg)
 	var size_m: float = player.bullet_size_mult * (1.15 if player.perks.has("mago_double_ink") else 1.0)
 	var spd: float = 13.0 * (1.30 if player.perks.has("ranged_velocity") else 1.0)
 	var extra_bounce: int = 1 if player.perks.has("ranged_ricochet") else 0

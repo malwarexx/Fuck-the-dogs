@@ -21,12 +21,12 @@ signal negro_state_changed(charge: int, max_charge: int, is_active: bool)
 # PERSONAJES SELECCIONABLES (MenÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº principal -> Player.selected_character)
 # ==============================================================================
 const CHARACTERS = {
-	"cat":     {"name": "GATO GUERRERO",  "desc": "Gato de la guitarra profana. 4 armas y reliquias."},
-	"pelu":    {"name": "PELU",           "desc": "Gata calico esponjosa. Bolas de pelo lentas; cada 3er ataque muerde más fuerte."},
-	"negro":   {"name": "NEGRO",          "desc": "Gato negro de las sombras. Zarpazo cuerpo a cuerpo; cada 3er golpe lanza una media luna."},
-	"catknight": {"name": "CATKNIGHT", "desc": "Gatito normal... con un stand de esgrima."},
-	"mago":    {"name": "CHOCOLATE", "desc": "Dibuja runas en su grimorio y combínalas."},
-	"diamond": {"name": "DIAMOND", "desc": "Gato acorazado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
+	"cat":     {"name": "LA ESTRADA",  "desc": "Clase de guitarra profana y cañón. 4 armas y reliquias."},
+	"pelu":    {"name": "MADEJA",           "desc": "Clase de bolas de pelo lentas; cada 3er ataque muerde más fuerte."},
+	"negro":   {"name": "FILO NEGRO",          "desc": "Clase de garras y sombras. Zarpazo cuerpo a cuerpo; cada 3er golpe lanza una media luna."},
+	"catknight": {"name": "EL ESTANDARTE", "desc": "Clase de stand: un maestro de esgrima que pelea detrás de su gato."},
+	"mago":    {"name": "GRIMORIO", "desc": "Clase de magia: dibuja runas en su grimorio y combínalas."},
+	"diamond": {"name": "DIAMOND", "desc": "Kit heredado. [Click]: Espadazo (3 dmg + retroceso). [Shift]: Escudo — bloquea todos los proyectiles."},
 }
 static var selected_character: String = "cat"
 
@@ -425,8 +425,8 @@ func _cam_solve(center: Vector3, delta: float) -> Vector3:
 	# se acerca al instante y se aleja suave
 	_cam_dist = free if free < _cam_dist or delta <= 0.0 else lerpf(_cam_dist, free, minf(1.0, delta * 7.0))
 	var pos := shoulder + back.normalized() * _cam_dist
-	pos.x = clampf(pos.x, -Arena.HALF_X + 0.4, Arena.HALF_X - 0.4)
-	pos.z = clampf(pos.z, -Arena.HALF_Z + 0.4, Arena.HALF_Z - 0.4)
+	pos.x = clampf(pos.x, -Arena.active_half_x + 0.4, Arena.active_half_x - 0.4)
+	pos.z = clampf(pos.z, -Arena.active_half_z + 0.4, Arena.active_half_z - 0.4)
 	# contra una pared la cámara sube un poco para que el gato no tape la vista
 	pos.y += maxf(0.0, 4.5 - _cam_dist) * 0.45 * clampf(1.0 + cam_pitch * 2.0, 0.0, 1.0)
 	return pos
@@ -465,6 +465,7 @@ var _dash_cd_mult: float = 1.0
 var _energy_charge_bank: float = 0.0
 
 var character_id: String = "cat"
+var race_id: String = "cat"
 var current_hp: int = 10
 var hp_exact: float = 10.0
 var pelu_charge: int = 0
@@ -835,6 +836,19 @@ func _apply_progression_stats() -> void:
 	var stats: Dictionary = Progression.get_data(character_id)
 	max_hp += int(stats.get("res", 0))
 
+# --- Mejora de clase: "chafa" al empezar, sube con el nivel de Progression ---
+func class_level() -> int:
+	return Progression.level_of(character_id)
+
+func class_tier() -> String:
+	return CatCreator.tier_name(character_id, class_level())
+
+func class_power() -> float:
+	return CatCreator.class_power_mult(class_level())
+
+func class_dmg(base: int) -> int:
+	return maxi(1, int(round(float(base) * class_power())))
+
 # Bonus de energía: +8% de carga de especial (con acumulador para no perder fracciones)
 func energy_charge_gain(amount: int) -> int:
 	if amount <= 0:
@@ -865,6 +879,11 @@ func _ready() -> void:
 	collision_mask = 1
 
 	character_id = selected_character if CHARACTERS.has(selected_character) else "cat"
+	var creator_cfg: Dictionary = CatCreator.get_cfg()
+	race_id = str(creator_cfg.get("race", "cat"))
+	if not CatCreator.RAZAS.has(race_id):
+		race_id = "cat"
+	CatCreator.set_class_id(character_id)
 	_apply_character_dash()
 	_apply_progression_stats()
 	if not bullet_scene:
@@ -876,7 +895,7 @@ func _ready() -> void:
 	hp_changed.emit(current_hp, max_hp)
 	hp_precise_changed.emit(hp_exact, max_hp)
 
-	_cat_rig = MeshFactory3D.build_cat_rig(character_id)
+	_cat_rig = MeshFactory3D.build_cat_rig(race_id, character_id, creator_cfg)
 	visuals = _cat_rig["root"]
 	add_child(visuals)
 	_cape_segs = [_cat_rig["cape"], _cat_rig["cape_s2"], _cat_rig["cape_s3"]]
@@ -1673,7 +1692,7 @@ func _dia_start_jump() -> void:
 				parent.add_child(b)
 				b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
 				b.shooter = self
-				b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, maxi(1, bullet_damage), "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
+				b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(maxi(1, bullet_damage)), "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
 	if _dia_shadow == null:
 		var quad := QuadMesh.new()
 		quad.size = Vector2(1.5, 1.5)
@@ -2152,7 +2171,7 @@ func _start_dash() -> void:
 			var b = bullet_scene.instantiate() as Bullet
 			parent.add_child(b)
 			b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
-			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, max(1, bullet_damage), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
+			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(max(1, bullet_damage)), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
 
 func _ghost_style() -> Dictionary:
 	if _ghost_style_cache.has(character_id):
@@ -2306,7 +2325,7 @@ func _shoot_pelu() -> void:
 	# Mordisquillo visual en cada disparo normal (el 3er bocado lo realza despues)
 	_pelu_chomp_t = 0.0
 	_pelu_chomp_power = 0.62
-	var dmg = maxi(1, int(floor(float(bullet_damage + 1) * homing_dmg_mult)))
+	var dmg = class_dmg(maxi(1, int(floor(float(bullet_damage + 1) * homing_dmg_mult))))
 	var is_c = (crit_chance > 0.0 and randf() < crit_chance)
 	var pellets = maxi(1, multishot_count)
 	var spread = 0.14 if pellets > 1 else 0.0
@@ -2331,7 +2350,7 @@ func _shoot_pelu() -> void:
 	_emit_pelu_state()
 
 func _pelu_third_bite(parent: Node3D, origin: Vector3, aim: Vector3, base_dmg: int) -> void:
-	var bite_dmg = maxi(9, base_dmg * PELU_THIRD_DMG_MULT)
+	var bite_dmg = class_dmg(maxi(9, base_dmg * PELU_THIRD_DMG_MULT))
 	_pelu_bite_pose = 1.0
 	_pelu_chomp_t = 0.0
 	_pelu_chomp_power = 1.0
@@ -2406,7 +2425,7 @@ func _pelu_wake_bite() -> void:
 			if dist > 0.01 and aim.dot(to_e / dist) < PELU_ULT_DOT:
 				continue
 			var base_ult = PELU_ULT_DAMAGE if e is DogBase else PELU_ULT_BOSS_DAMAGE
-			e.take_damage(maxi(1, int(round(float(base_ult) * scale_dmg))))
+			e.take_damage(class_dmg(maxi(1, int(round(float(base_ult) * scale_dmg)))))
 	if is_instance_valid(camera):
 		var tw = camera.create_tween()
 		for i in range(8):
@@ -2545,7 +2564,7 @@ func _apply_laser_damage() -> void:
 			if perp > beam_width:
 				continue
 		var dps = CAT_LASER_BOSS_DPS if not (e is DogBase) else CAT_LASER_DPS
-		e.take_damage(maxi(1, int(round(dps * 0.08 * (1.0 + float(bullet_damage - 2) * 0.12)))))
+		e.take_damage(class_dmg(maxi(1, int(round(dps * 0.08 * (1.0 + float(bullet_damage - 2) * 0.12))))))
 
 func _cat_stop_laser() -> void:
 	_cat_laser_active = false
@@ -2586,7 +2605,7 @@ func _shoot_negro() -> void:
 
 	# Hitbox zarpazo delante
 	var slash_range = NEGRO_SLASH_RANGE + negro_slash_range_bonus
-	var slash_dmg = NEGRO_SLASH_DMG + (bullet_damage - 2)
+	var slash_dmg = class_dmg(NEGRO_SLASH_DMG + (bullet_damage - 2))
 	if perks.has("melee_cleave"):
 		slash_range += 0.6
 		slash_dmg += 1
@@ -2766,7 +2785,7 @@ func _negro_launch_crescent(parent: Node3D, origin: Vector3, aim: Vector3) -> vo
 	parent.add_child(w)
 	w.global_position = Vector3(origin.x, Bullet.BULLET_Y, origin.z)
 	w.shooter = self
-	w.setup(aim, false, 16.0, maxi(1, NEGRO_WAVE_DMG + negro_wave_dmg_bonus), "crescent_wave", 0.0, 2, 1.8, false)
+	w.setup(aim, false, 16.0, class_dmg(maxi(1, NEGRO_WAVE_DMG + negro_wave_dmg_bonus)), "crescent_wave", 0.0, 2, 1.8, false)
 
 func _negro_start_hakai() -> void:
 	_negro_hakai_active = true
@@ -3551,7 +3570,7 @@ func _apply_hakai_damage() -> void:
 			var along = _negro_hakai_dir * dist * projected
 			if (to_e - along).length() > 0.65: continue
 		var dps = NEGRO_HAKAI_BOSS_DPS if not (e is DogBase) else NEGRO_HAKAI_DPS
-		e.take_damage(maxi(1, int(round(dps * 0.08 * (1.0 + float(bullet_damage - 2) * 0.14)))))
+		e.take_damage(class_dmg(maxi(1, int(round(dps * 0.08 * (1.0 + float(bullet_damage - 2) * 0.14))))))
 
 func _negro_stop_hakai() -> void:
 	_negro_hakai_active = false; _negro_hakai_timer = 0.0
@@ -3617,7 +3636,7 @@ func _shoot() -> void:
 				custom_life = 1.05
 
 	var half = (total_pellets - 1) * 0.5
-	var raw_dmg = float(bullet_damage + w_dmg_bonus) * float(def.get("dmg_mult", 1.0)) * homing_dmg_mult
+	var raw_dmg = float(bullet_damage + w_dmg_bonus) * float(def.get("dmg_mult", 1.0)) * homing_dmg_mult * class_power()
 	var base_dmg = maxi(1, int(floor(raw_dmg)))
 
 	for i in range(total_pellets):

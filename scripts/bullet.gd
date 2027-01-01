@@ -27,8 +27,7 @@ var _homing_search_timer: float = 0.0
 
 var bounce_count: int = 0
 const MAX_BOUNCES: int = 1
-const ARENA_HALF_X: float = 30.8   # Arena.HALF_X - 0.2
-const ARENA_HALF_Z: float = 19.8   # Arena.HALF_Z - 0.2
+# Límites dinámicos según la zona actual (Arena.active_half_* - 0.2)
 const BULLET_Y: float = 0.78
 
 # Onda en media luna de NEGRO: sprite pixelado estilo sweep attack (8 frames de
@@ -545,13 +544,13 @@ func _physics_process(delta: float) -> void:
 	if is_enemy:
 		if projectile_type == "arrow" and bounce_count < MAX_BOUNCES:
 			var bounced = false
-			if absf(global_position.x) > ARENA_HALF_X:
+			if absf(global_position.x) > Arena.active_half_x - 0.2:
 				direction.x = -direction.x
-				global_position.x = clampf(global_position.x, -ARENA_HALF_X, ARENA_HALF_X)
+				global_position.x = clampf(global_position.x, -(Arena.active_half_x - 0.2), Arena.active_half_x - 0.2)
 				bounced = true
-			if absf(global_position.z) > ARENA_HALF_Z:
+			if absf(global_position.z) > Arena.active_half_z - 0.2:
 				direction.z = -direction.z
-				global_position.z = clampf(global_position.z, -ARENA_HALF_Z, ARENA_HALF_Z)
+				global_position.z = clampf(global_position.z, -(Arena.active_half_z - 0.2), Arena.active_half_z - 0.2)
 				bounced = true
 			if bounced:
 				bounce_count += 1
@@ -660,7 +659,7 @@ func _on_body_entered(body: Node3D) -> void:
 		elif body.is_in_group("walls"):
 			if player_bounces_left > 0:
 				player_bounces_left -= 1
-				if absf(global_position.x) / ARENA_HALF_X > absf(global_position.z) / ARENA_HALF_Z:
+				if absf(global_position.x) / (Arena.active_half_x - 0.2) > absf(global_position.z) / (Arena.active_half_z - 0.2):
 					direction.x = -direction.x
 				else:
 					direction.z = -direction.z

@@ -147,4 +147,5 @@ static func build_rig() -> Dictionary:
 		"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape, "cape_s2": cape2, "cape_s3": cape3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes,
+		"fur_mat": fur,
 	}

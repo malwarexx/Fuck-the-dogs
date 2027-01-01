@@ -148,10 +148,12 @@ static func build(parent: Node3D, key: int, theme: int) -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = key
 		var spots: Array[Vector3] = []
+		var ahx: float = Arena.active_half_x - 12.5
+		var ahz: float = Arena.active_half_z - 8.5
 		for attempt in 60:
 			if spots.size() >= 11: break
 			# franja exterior de la sala, sin tapar las puertas
-			var p := Vector3(r.randf_range(-18.5, 18.5), 0, r.randf_range(-11.5, 11.0))
+			var p := Vector3(r.randf_range(-ahx, ahx), 0, r.randf_range(-ahz, ahz - 0.5))
 			if absf(p.x) < 13.0 and absf(p.z) < 8.0 and spots.size() > 3: continue
 			if (absf(p.x) < 4.0 and absf(p.z) > 7.0) or (absf(p.z) < 4.0 and absf(p.x) > 13.0) or p.length() < 5.0: continue
 			if spots.any(func(q): return q.distance_to(p) < 3.2): continue
@@ -164,16 +166,18 @@ static func build(parent: Node3D, key: int, theme: int) -> void:
 		# manchas de suelo propias de cada tema (musgo, tierra, cera, óxido, polvo, alfombra)
 		var tint: Color = [Color(0.22, 0.15, 0.11), Color(0.14, 0.30, 0.13), Color(0.27, 0.17, 0.30), Color(0.30, 0.19, 0.12), Color(0.22, 0.22, 0.27), Color(0.38, 0.13, 0.20)][theme]
 		for patch in 6:
-			var c := Vector3(r.randf_range(-17.0, 17.0), 0, r.randf_range(-10.5, 10.5))
+			var c := Vector3(r.randf_range(-ahx, ahx), 0, r.randf_range(-ahz, ahz))
 			for k in 6:
 				d.box(Vector3(r.randf_range(0.8, 2.2), 0.004, r.randf_range(0.8, 2.2)), c + Vector3(r.randf_range(-1.4, 1.4), 0.003 + k * 0.0012, r.randf_range(-1.4, 1.4)), tint.darkened(r.randf() * 0.2))
 		# justo sobre la cara interior de las paredes
-		for x in [-26.0, -18.0, -10.0, 10.0, 18.0, 26.0]:
+		var wx: float = Arena.active_half_x
+		var wz: float = Arena.active_half_z
+		for x in [-wx + 5.0, -wx + 13.0, -wx + 21.0, wx - 21.0, wx - 13.0, wx - 5.0]:
 			if r.randf() < 0.75:
-				d._wall_piece(theme, Vector3(x, 0, -(Arena.HALF_Z + 0.1)), 0)
-		for z in [-13.0, -6.0, 6.0, 13.0]:
-			d._wall_piece(theme, Vector3(-(Arena.HALF_X + 0.1), 0, z), 1)
-			d._wall_piece(theme, Vector3(Arena.HALF_X + 0.1, 0, z), 2)
+				d._wall_piece(theme, Vector3(x, 0, -(wz + 0.1)), 0)
+		for z in [-wz + 7.0, -wz + 14.0, wz - 14.0, wz - 7.0]:
+			d._wall_piece(theme, Vector3(-(wx + 0.1), 0, z), 1)
+			d._wall_piece(theme, Vector3(wx + 0.1, 0, z), 2)
 		if theme == 1 or theme == 0 or r.randf() < 0.25:
 			for c in [Vector3(-16.0, 0, -8.5), Vector3(16.0, 0, -8.5), Vector3(15.5, 0, 7.0), Vector3(-15.5, 0, 4.5)]:
 				if r.randf() < 0.65:

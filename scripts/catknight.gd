@@ -212,7 +212,7 @@ static func build_rig() -> Dictionary:
 	_solid(cape, Vector3(0.48, 0.30, 0.04), Vector3(0, -0.08, -0.06), red, Vector3(10, 0, 0))
 	_solid(cape2, Vector3(0.54, 0.28, 0.04), Vector3(0, -0.33, -0.12), red, Vector3(14, 0, 0))
 	_solid(cape3, Vector3(0.60, 0.10, 0.045), Vector3(0, -0.50, -0.17), Color(1.0, 0.76, 0.22), Vector3(14, 0, 0))
-	return {"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r, "cape": cape, "cape_s2": cape2,
+	return {"root": root, "body": body, "head": head_n, "arm_l": arm_l, "arm_r": arm_r, "cape": cape, "cape_s2": cape2,
 		"cape_s3": cape3, "leg_l": leg_l, "leg_r": leg_r, "tail": tail, "eyes": eyes, "neck": neck, "eyes_n": eyes_n, "ears": ears}
 
 # El stand: coloso de obsidiana con cuernos, capa rasgada y mandoble de cristal
@@ -340,6 +340,8 @@ func _hit(radius: float, min_dot: float, side: float, damage: int) -> void:
 			continue
 		_spark(e.global_position)
 		var out_dmg := damage + bonus
+		if player.has_method("class_dmg"):
+			out_dmg = player.class_dmg(out_dmg)
 		if "crit_chance" in player and player.crit_chance > 0.0 and randf() < player.crit_chance:
 			out_dmg *= 2
 		e.take_damage(out_dmg)

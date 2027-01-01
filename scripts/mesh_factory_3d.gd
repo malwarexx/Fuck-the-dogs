@@ -629,13 +629,12 @@ static func _build_diamond_rig() -> Dictionary:
 	body.add_child(head)
 	_vmerge(head, [
 		_item(Vector3(0.42, 0.42, 0.42), Vector3(0, 0.17, 0)),
-		_item(Vector3(0.115, 0.17, 0.085), Vector3(-0.155, 0.45, -0.055)),
-		_item(Vector3(0.115, 0.17, 0.085), Vector3( 0.155, 0.45, -0.055)),
 	], fur_m, "FurHead")
-	_vmerge(head, [
-		_item(Vector3(0.062, 0.105, 0.022), Vector3(-0.155, 0.44, -0.004)),
-		_item(Vector3(0.062, 0.105, 0.022), Vector3( 0.155, 0.44, -0.004)),
-	], ear_m, "EarInner")
+	var d_ear_l = Node3D.new(); d_ear_l.name = "EarL"; d_ear_l.position = Vector3(-0.155, 0.41, -0.055); head.add_child(d_ear_l)
+	var d_ear_r = Node3D.new(); d_ear_r.name = "EarR"; d_ear_r.position = Vector3( 0.155, 0.41, -0.055); head.add_child(d_ear_r)
+	for d_ear in [d_ear_l, d_ear_r]:
+		_vmerge(d_ear, [_item(Vector3(0.115, 0.17, 0.085), Vector3(0, 0.04, 0))], fur_m, "Ear")
+		_vmerge(d_ear, [_item(Vector3(0.062, 0.105, 0.022), Vector3(0, 0.03, 0.051))], ear_m, "EarInner")
 	# Yelmo, carrilleras y protector nasal — en head también
 	_vmerge(head, [
 		_item(Vector3(0.47, 0.15, 0.47), Vector3(0, 0.325, 0)),
@@ -697,6 +696,7 @@ static func _build_diamond_rig() -> Dictionary:
 		"root": root, "body": body, "head": head, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape_p1, "cape_s2": cape_p2, "cape_s3": cape_p3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail_pivot, "eyes": eye_mi,
+		"ear_l": d_ear_l, "ear_r": d_ear_r, "ears": [d_ear_l, d_ear_r],
 	}
 	load("res://scripts/dia_style.gd").apply(rig)
 	return rig
@@ -728,17 +728,18 @@ static func _build_cat_rig() -> Dictionary:
 	_vmerge(body, [
 		_item(Vector3(0.38, 0.54, 0.24), Vector3(0, 0.21, 0)),
 		_item(Vector3(0.40, 0.40, 0.40), Vector3(0, 0.72, 0)),
-		_item(Vector3(0.18, 0.13, 0.11), Vector3(-0.14, 0.875, -0.02)),
-		_item(Vector3(0.18, 0.13, 0.11), Vector3( 0.14, 0.875, -0.02)),
-		_item(Vector3(0.11, 0.12, 0.09), Vector3(-0.155, 0.97, -0.02)),
-		_item(Vector3(0.11, 0.12, 0.09), Vector3( 0.155, 0.97, -0.02)),
-		_item(Vector3(0.055, 0.07, 0.07), Vector3(-0.165, 1.05, -0.02)),
-		_item(Vector3(0.055, 0.07, 0.07), Vector3( 0.165, 1.05, -0.02)),
 	], fur_m, "Fur")
-	_vmerge(body, [
-		_item(Vector3(0.085, 0.055, 0.035), Vector3(-0.14, 0.875, 0.04)),
-		_item(Vector3(0.085, 0.055, 0.035), Vector3( 0.14, 0.875, 0.04)),
-	], earin_m, "EarInner")
+	var c_ear_l = Node3D.new(); c_ear_l.name = "EarL"; c_ear_l.position = Vector3(-0.14, 0.82, -0.02); body.add_child(c_ear_l)
+	var c_ear_r = Node3D.new(); c_ear_r.name = "EarR"; c_ear_r.position = Vector3( 0.14, 0.82, -0.02); body.add_child(c_ear_r)
+	for side_i in [0, 1]:
+		var c_ear: Node3D = c_ear_l if side_i == 0 else c_ear_r
+		var sx: float = -1.0 if side_i == 0 else 1.0
+		_vmerge(c_ear, [
+			_item(Vector3(0.18, 0.13, 0.11), Vector3(0, 0.055, 0)),
+			_item(Vector3(0.11, 0.12, 0.09), Vector3(sx * 0.015, 0.15, 0)),
+			_item(Vector3(0.055, 0.07, 0.07), Vector3(sx * 0.025, 0.23, 0)),
+		], fur_m, "Ear")
+		_vmerge(c_ear, [_item(Vector3(0.085, 0.055, 0.035), Vector3(0, 0.055, 0.06))], earin_m, "EarInner")
 
 	# ── Pecho claro, hocico y copete ──
 	_vmerge(body, [
@@ -834,6 +835,7 @@ static func _build_cat_rig() -> Dictionary:
 		"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape_p1, "cape_s2": cape_p2, "cape_s3": cape_p3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail_pivot, "eyes": eye_mi,
+		"ear_l": c_ear_l, "ear_r": c_ear_r, "ears": [c_ear_l, c_ear_r],
 	}
 
 # ==============================================================================
@@ -866,16 +868,16 @@ static func _build_pelu_rig() -> Dictionary:
 	_vbox(body, Vector3(0.32, 0.50, 0.21), Vector3(0, 0.20, 0), torso_m, Vector3.ZERO, "Torso")
 	_vmerge(body, [
 		_item(Vector3(0.38, 0.38, 0.38), Vector3(0, 0.66, 0)),
-		_item(Vector3(0.11, 0.10, 0.085), Vector3(-0.125, 0.895, -0.02)),
-		_item(Vector3(0.11, 0.10, 0.085), Vector3( 0.125, 0.895, -0.02)),
 	], calico, "CalicoHead")
-	# Puntas de oreja: izquierda negra, derecha naranja (calico)
-	_vbox(body, Vector3(0.072, 0.095, 0.076), Vector3(-0.135, 0.975, -0.02), black_m, Vector3.ZERO, "EarTipBlack")
-	_vbox(body, Vector3(0.072, 0.095, 0.076), Vector3( 0.135, 0.975, -0.02), orange_m, Vector3.ZERO, "EarTipOrange")
-	_vmerge(body, [
-		_item(Vector3(0.055, 0.045, 0.03), Vector3(-0.125, 0.89, 0.03)),
-		_item(Vector3(0.055, 0.045, 0.03), Vector3( 0.125, 0.89, 0.03)),
-	], pink_m, "EarInner")
+	var p_ear_l = Node3D.new(); p_ear_l.name = "EarL"; p_ear_l.position = Vector3(-0.125, 0.845, -0.02); body.add_child(p_ear_l)
+	var p_ear_r = Node3D.new(); p_ear_r.name = "EarR"; p_ear_r.position = Vector3( 0.125, 0.845, -0.02); body.add_child(p_ear_r)
+	# Orejas: izquierda con punta negra, derecha con punta naranja (calico)
+	_vmerge(p_ear_l, [_item(Vector3(0.11, 0.10, 0.085), Vector3(0, 0.05, 0))], calico, "Ear")
+	_vmerge(p_ear_r, [_item(Vector3(0.11, 0.10, 0.085), Vector3(0, 0.05, 0))], calico, "Ear")
+	_vbox(p_ear_l, Vector3(0.072, 0.095, 0.076), Vector3(-0.01, 0.13, 0), black_m, Vector3.ZERO, "EarTipBlack")
+	_vbox(p_ear_r, Vector3(0.072, 0.095, 0.076), Vector3( 0.01, 0.13, 0), orange_m, Vector3.ZERO, "EarTipOrange")
+	_vmerge(p_ear_l, [_item(Vector3(0.055, 0.045, 0.03), Vector3(0, 0.045, 0.05))], pink_m, "EarInner")
+	_vmerge(p_ear_r, [_item(Vector3(0.055, 0.045, 0.03), Vector3(0, 0.045, 0.05))], pink_m, "EarInner")
 
 	# ── Pecho y hocico crema ──
 	_vmerge(body, [
@@ -889,13 +891,13 @@ static func _build_pelu_rig() -> Dictionary:
 	_vbox(body, Vector3(0.345, 0.05, 0.235), Vector3(0, 0.43, 0), pink_m, Vector3.ZERO, "Collar")
 
 	# ── Lazo rosa en la oreja izquierda ──
-	var bow_a = Vector3(-0.165, 0.955, 0.025)
-	_vmerge(body, [
+	var bow_a = Vector3(-0.04, 0.11, 0.045)
+	_vmerge(p_ear_l, [
 		_item(Vector3(0.105, 0.075, 0.05), bow_a + Vector3(-0.062, 0.012, 0.0), Vector3(0, 0, 20)),
 		_item(Vector3(0.105, 0.075, 0.05), bow_a + Vector3( 0.062, 0.012, 0.0), Vector3(0, 0, -20)),
 		_item(Vector3(0.05, 0.055, 0.058), bow_a + Vector3(0, 0.0, 0.004)),
 	], bow_m, "EarBow")
-	_vmerge(body, [
+	_vmerge(p_ear_l, [
 		_item(Vector3(0.035, 0.08, 0.03), bow_a + Vector3(-0.028, -0.055, -0.005), Vector3(0, 0, 15)),
 		_item(Vector3(0.035, 0.08, 0.03), bow_a + Vector3( 0.028, -0.055, -0.005), Vector3(0, 0, -15)),
 	], pinkd_m, "EarBowTails")
@@ -982,6 +984,7 @@ static func _build_pelu_rig() -> Dictionary:
 		"cape": cape_p1, "cape_s2": cape_p2, "cape_s3": cape_p3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail_pivot, "eyes": eye_mi,
 		"jaw": jaw_node, "eye_sleep": sleep_m,
+		"ear_l": p_ear_l, "ear_r": p_ear_r, "ears": [p_ear_l, p_ear_r],
 	}
 
 # ==============================================================================
@@ -1023,17 +1026,18 @@ static func _build_negro_rig() -> Dictionary:
 	_vbox(body, Vector3(0.37, 0.55, 0.23), Vector3(0, 0.205, 0), torso_m, Vector3.ZERO, "Torso")
 	_vmerge(body, [
 		_item(Vector3(0.40, 0.40, 0.40), Vector3(0, 0.72, 0)),
-		_item(Vector3(0.18, 0.14, 0.11), Vector3(-0.14, 0.885, -0.02)),
-		_item(Vector3(0.18, 0.14, 0.11), Vector3( 0.14, 0.885, -0.02)),
-		_item(Vector3(0.11, 0.13, 0.09), Vector3(-0.155, 0.985, -0.02)),
-		_item(Vector3(0.11, 0.13, 0.09), Vector3( 0.155, 0.985, -0.02)),
-		_item(Vector3(0.055, 0.07, 0.07), Vector3(-0.165, 1.07, -0.02)),
-		_item(Vector3(0.055, 0.07, 0.07), Vector3( 0.165, 1.07, -0.02)),
 	], fur_m, "Fur")
-	_vmerge(body, [
-		_item(Vector3(0.092, 0.066, 0.036), Vector3(-0.14, 0.885, 0.046)),
-		_item(Vector3(0.092, 0.066, 0.036), Vector3( 0.14, 0.885, 0.046)),
-	], earin_m, "EarInner")
+	var n_ear_l = Node3D.new(); n_ear_l.name = "EarL"; n_ear_l.position = Vector3(-0.14, 0.83, -0.02); body.add_child(n_ear_l)
+	var n_ear_r = Node3D.new(); n_ear_r.name = "EarR"; n_ear_r.position = Vector3( 0.14, 0.83, -0.02); body.add_child(n_ear_r)
+	for side_i in [0, 1]:
+		var n_ear: Node3D = n_ear_l if side_i == 0 else n_ear_r
+		var nsx: float = -1.0 if side_i == 0 else 1.0
+		_vmerge(n_ear, [
+			_item(Vector3(0.18, 0.14, 0.11), Vector3(0, 0.055, 0)),
+			_item(Vector3(0.11, 0.13, 0.09), Vector3(nsx * 0.015, 0.155, 0)),
+			_item(Vector3(0.055, 0.07, 0.07), Vector3(nsx * 0.025, 0.24, 0)),
+		], fur_m, "Ear")
+		_vmerge(n_ear, [_item(Vector3(0.092, 0.066, 0.036), Vector3(0, 0.055, 0.066))], earin_m, "EarInner")
 
 	# ── Pecho gris violáceo, hocico y cejas feroces ──
 	_vmerge(body, [
@@ -1114,16 +1118,27 @@ static func _build_negro_rig() -> Dictionary:
 		"root": root, "body": body, "arm_l": arm_l, "arm_r": arm_r,
 		"cape": cape_p1, "cape_s2": cape_p2, "cape_s3": cape_p3,
 		"leg_l": leg_l, "leg_r": leg_r, "tail": tail_pivot, "eyes": eye_mi,
+		"ear_l": n_ear_l, "ear_r": n_ear_r, "ears": [n_ear_l, n_ear_r],
 	}
 
-static func build_cat_rig(character_id: String = "cat") -> Dictionary:
-	match character_id:
-		"diamond": return _build_diamond_rig()
-		"catknight": return load("res://scripts/catknight.gd").build_rig()
-		"mago": return load("res://scripts/mage_cat.gd").build_rig()
-		"pelu": return _build_pelu_rig()
-		"negro": return _build_negro_rig()
-		_: return _build_cat_rig()
+# Construye el rig VISUAL de una raza y le aplica la apariencia + nodos de la clase.
+# - race_id: cat / pelu / negro / diamond / mago / catknight
+# - class_id: cat / catknight / pelu / negro / mago (o diamond heredado)
+# - appearance: {eyes, fur, ears, outfit}; vacío = usar CatCreator.get_appearance()
+static func build_cat_rig(race_id: String = "cat", class_id: String = "", appearance: Dictionary = {}) -> Dictionary:
+	var rig: Dictionary
+	match race_id:
+		"diamond": rig = _build_diamond_rig()
+		"catknight": rig = load("res://scripts/catknight.gd").build_rig()
+		"mago": rig = load("res://scripts/mage_cat.gd").build_rig()
+		"pelu": rig = _build_pelu_rig()
+		"negro": rig = _build_negro_rig()
+		_: rig = _build_cat_rig()
+	if class_id == "":
+		class_id = race_id
+	CatCreator.ensure_class_nodes(rig, class_id)
+	CatCreator.apply_to_rig(rig, race_id, appearance)
+	return rig
 
 
 # ==============================================================================
