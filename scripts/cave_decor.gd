@@ -208,5 +208,7 @@ static func _grass(parent: Node3D, rng: RandomNumberGenerator) -> void:
 		mm.set_instance_transform(i, Transform3D(basis, pos))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	Ajustes.aplicar_pasto(mm)
+	node.add_to_group("pasto")
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)

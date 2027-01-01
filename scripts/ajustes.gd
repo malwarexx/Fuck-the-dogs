@@ -9,15 +9,16 @@ const OPCIONES := [
 	["completa", "Pantalla completa", [false, true], ["No", "Sí"]],
 	["particulas", "Partículas", [0, 1, 2], ["Nada", "Pocas", "Todas"]],
 	["sangre", "Sangre", [0, 1, 2], ["Nada", "Poca", "Toda"]],
+	["pasto", "Pasto", [0, 1, 2], ["Nada", "Poco", "Todo"]],
 	["niebla", "Niebla", [false, true], ["No", "Sí"]],
 	["farol", "Luz del gato", [false, true], ["No", "Sí"]],
 	["adornos", "Rayos y halos", [false, true], ["No", "Sí"]],
 	["contador", "Mostrar FPS", [false, true], ["No", "Sí"]],
 ]
 const PRESETS := {
-	"PAPA": {"escala": 0.35, "particulas": 0, "sangre": 0, "niebla": false, "farol": false, "adornos": false},
-	"BAJO": {"escala": 0.5, "particulas": 1, "sangre": 1, "niebla": true, "farol": false, "adornos": false},
-	"NORMAL": {"escala": 0.72, "particulas": 2, "sangre": 2, "niebla": true, "farol": true, "adornos": true},
+	"PAPA": {"pasto": 0, "escala": 0.35, "particulas": 0, "sangre": 0, "niebla": false, "farol": false, "adornos": false},
+	"BAJO": {"pasto": 1, "escala": 0.5, "particulas": 1, "sangre": 1, "niebla": true, "farol": false, "adornos": false},
+	"NORMAL": {"pasto": 2, "escala": 0.72, "particulas": 2, "sangre": 2, "niebla": true, "farol": true, "adornos": true},
 }
 
 var escala := 0.72
@@ -26,6 +27,7 @@ var vsync := false
 var completa := true
 var particulas := 2
 var sangre := 2
+var pasto := 2
 var niebla := true
 var farol := true
 var adornos := true
@@ -33,7 +35,6 @@ var contador := false
 
 var _panel: Control
 var _botones: Dictionary = {}
-var _abrir: Button
 var _label: Label
 var _reloj := 0.0
 var _estaba_pausado := false
@@ -58,13 +59,6 @@ func _crear_interfaz() -> void:
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	add_child(_label)
 
-	_abrir = Button.new()
-	_abrir.text = "AJUSTES [O]"
-	_abrir.focus_mode = Control.FOCUS_NONE
-	_abrir.position = Vector2(12, 12)
-	_abrir.pressed.connect(alternar)
-	add_child(_abrir)
-
 	_panel = ColorRect.new()
 	_panel.color = Color(0, 0, 0, 0.85)
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -78,7 +72,7 @@ func _crear_interfaz() -> void:
 	centro.add_child(caja)
 
 	var titulo := Label.new()
-	titulo.text = "— AJUSTES —"
+	titulo.text = "— OPCIONES —"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caja.add_child(titulo)
 
@@ -138,6 +132,8 @@ func aplicar() -> void:
 
 # Lo que vive dentro del nivel (se crea después, por eso se repasa cada medio segundo)
 func _aplicar_escena() -> void:
+	for mata in get_tree().get_nodes_in_group("pasto"):
+		aplicar_pasto(mata.multimesh)
 	var escena := get_tree().current_scene
 	if escena == null:
 		return
@@ -153,6 +149,10 @@ func _aplicar_escena() -> void:
 			if hijo is MeshInstance3D and hijo.material_override is StandardMaterial3D \
 					and hijo.material_override.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				hijo.visible = adornos
+
+# -1 = todas las matas; las posiciones son al azar, así que "Poco" queda parejo
+func aplicar_pasto(mm: MultiMesh) -> void:
+	mm.visible_instance_count = [0, mm.instance_count / 3, -1][pasto]
 
 func alternar() -> void:
 	_panel.visible = not _panel.visible
@@ -178,10 +178,6 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
-	# el botón solo aparece en el menú de inicio y en pausa
-	var escena := get_tree().current_scene
-	var en_inicio := escena != null and escena.scene_file_path.ends_with("start_menu.tscn")
-	_abrir.visible = not _panel.visible and (en_inicio or get_tree().paused)
 	_label.visible = contador
 	_reloj += delta
 	if _reloj < 0.5:

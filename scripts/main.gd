@@ -137,6 +137,7 @@ func _ready() -> void:
 
 	game_over_panel.visible = false
 	pause_panel.visible = false
+	_boton_opciones()
 	victory_panel.visible = false
 	upgrade_panel.visible = false
 	boss_hp_container.visible = false
@@ -626,6 +627,14 @@ func _get_room_connections(coord: Vector2i) -> Dictionary:
 			continue
 		conns[dir] = there["type"]
 	return conns
+
+# Botón OPCIONES en la pausa, justo debajo de "continuar"
+func _boton_opciones() -> void:
+	var b := btn_resume.duplicate(0) as Button
+	b.name = "BtnOpciones"
+	b.text = "OPCIONES"
+	b.pressed.connect(Ajustes.alternar)
+	btn_resume.add_sibling(b)
 
 # Cada caja, TNT, jarrón o pincho queda con una malla por material (antes: una por tabla)
 func _juntar_obstaculos() -> void:

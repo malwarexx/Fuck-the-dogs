@@ -446,7 +446,8 @@ func _activate_home(i: int) -> void:
 		0: _on_play_pressed()
 		1: _open_characters()
 		2: _open_controls()
-		3: _on_quit_pressed()
+		3: Ajustes.alternar()
+		4: _on_quit_pressed()
 
 func _on_home_hover(i: int) -> void:
 	_on_button_hover()
@@ -762,6 +763,7 @@ func _build_home_section() -> void:
 		["JUGAR", "ENTER", "play", true],
 		["PERSONAJES", "4 GATILLOOS", "chars", false],
 		["CONTROLES", "TECLAS", "controls", false],
+		["OPCIONES", "O", "controls", false],
 		["SALIR", "ESC", "quit", false],
 	]
 	var by: float = 340.0
@@ -773,12 +775,12 @@ func _build_home_section() -> void:
 		b.icon = d[2]
 		b.primary = d[3]
 		b.position = Vector2(56.0, by)
-		b.size = Vector2(430.0, 58.0 if d[3] else 48.0)
+		b.size = Vector2(430.0, 52.0 if d[3] else 42.0)
 		b.pressed.connect(_activate_home.bind(i))
 		b.mouse_entered.connect(_on_home_hover.bind(i))
 		sec.add_child(b)
 		_home_buttons.append(b)
-		by += b.size.y + 8.0
+		by += b.size.y + 6.0
 
 	# Chip de personaje activo
 	_home_chip = _HomeChip.new()
