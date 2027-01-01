@@ -144,6 +144,8 @@ func _spawn_pool(pos: Vector3, radius: float, col: Color, y_off: float) -> void:
 	add_child(mi)
 
 func _spawn_piece(pos: Vector3, vel: Vector3, size: float, col: Color, grav: float, is_feather: bool, is_bone: bool) -> void:
+	if Ajustes.sangre == 1 and randf() < 0.65:
+		return
 	warm_up()
 	var mi = _acquire_mi()
 	if is_feather:
@@ -222,7 +224,7 @@ func _schedule_fadeout() -> void:
 	)
 
 static func spawn_dog_gore(target_node: Node, pos: Vector3) -> void:
-	if not is_instance_valid(target_node):
+	if Ajustes.sangre == 0 or not is_instance_valid(target_node):
 		return
 	var root = target_node.get_tree().current_scene if target_node.is_inside_tree() else target_node
 	var gore = GoreEffect.new()
@@ -230,7 +232,7 @@ static func spawn_dog_gore(target_node: Node, pos: Vector3) -> void:
 	gore.setup_dog(pos)
 
 static func spawn_boss_gore(target_node: Node, pos: Vector3) -> void:
-	if not is_instance_valid(target_node):
+	if Ajustes.sangre == 0 or not is_instance_valid(target_node):
 		return
 	var root = target_node.get_tree().current_scene if target_node.is_inside_tree() else target_node
 	var gore = GoreEffect.new()

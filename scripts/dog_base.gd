@@ -122,6 +122,8 @@ func _update_hp_bar() -> void:
 	if not is_instance_valid(_hp_fill_mesh):
 		return
 	var ratio = clampf(float(hp) / float(max(1, max_hp)), 0.0, 1.0)
+	# con la vida llena no se dibuja la barra (los elite sí la muestran)
+	_hp_bar_root.visible = _is_elite or ratio < 1.0
 	_hp_fill_mesh.visible = ratio > 0.0
 	_hp_fill_mesh.scale.x = maxf(0.001, ratio)
 	_hp_fill_mesh.position.x = -HP_BAR_W * 0.5 * (1.0 - ratio)

@@ -130,7 +130,6 @@ const OBS_BOX_HEAL: int         = 1
 const OBS_BOX_HEAL_CHANCE: float = 0.40  # 40% de soltar comida
 
 func _ready() -> void:
-	add_child(preload("res://scripts/perf.gd").new())   # VSync, 60 FPS, F3 ligero, F4 contador
 	# Inicializar Controls si no fue creado en el menú
 	if not Controls._instance:
 		var c = Controls.new()
@@ -628,6 +627,13 @@ func _get_room_connections(coord: Vector2i) -> Dictionary:
 		conns[dir] = there["type"]
 	return conns
 
+# Cada caja, TNT, jarrón o pincho queda con una malla por material (antes: una por tabla)
+func _juntar_obstaculos() -> void:
+	var perf = preload("res://scripts/perf.gd")
+	for node in _obstacle_nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			perf.merge(node, [node.get_meta("danger")] if node.has_meta("danger") else [])
+
 # Jarrones de la sala (los rotos no vuelven)
 func _spawn_jars(room: Dictionary) -> void:
 	if room["type"] == "boss": return
@@ -770,6 +776,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 		_room_props.add_child(sky)
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
+	_juntar_obstaculos()
 
 	match room["type"]:
 		"secret":
@@ -1005,7 +1012,7 @@ func _spawn_tnt(pos: Vector3) -> void:
 		label.text = "TNT"
 		label.font_size = 64
 		label.pixel_size = 0.003
-		label.outline_size = 8
+		label.outline_size = 0   # el borde era del mismo color y costaba un dibujo extra
 		label.modulate = Color(0.08, 0.05, 0.05)
 		label.outline_modulate = Color(0.08, 0.05, 0.05)
 		var ang = i * TAU / 4.0

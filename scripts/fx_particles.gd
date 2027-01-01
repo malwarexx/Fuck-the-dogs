@@ -71,7 +71,7 @@ static func _build(host: Node, theme: String) -> Array:
 # size: 1.0 = golpe normal, 1.8 = muerte o habilidad
 static func burst(tree: SceneTree, theme: String, pos: Vector3, size: float = 1.0) -> void:
 	var scene := tree.current_scene
-	if scene == null or not THEMES.has(theme):
+	if Ajustes.particulas == 0 or scene == null or not THEMES.has(theme):
 		return
 	var pool: Array = _pools.get(theme, [])
 	if pool.is_empty() or not is_instance_valid(pool[0]) or pool[0].get_parent() != scene:
@@ -80,6 +80,9 @@ static func burst(tree: SceneTree, theme: String, pos: Vector3, size: float = 1.
 		_next[theme] = 0
 	var p: CPUParticles3D = pool[_next[theme]]
 	_next[theme] = (_next[theme] + 1) % pool.size()
+	var cantidad := 14 if Ajustes.particulas == 2 else 5
+	if p.amount != cantidad:
+		p.amount = cantidad
 	p.global_position = pos
 	p.scale_amount_min = 0.6 * size
 	p.scale_amount_max = 1.3 * size
