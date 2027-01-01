@@ -12,6 +12,7 @@ var _black: ColorRect
 var _hint: Label
 var _cam: Camera3D
 var _actor: Node3D
+var _eyes: Array = []
 var _body: Node3D
 var _arms: Array = []
 var _legs: Array = []
@@ -67,6 +68,7 @@ func start() -> void:
 	var world: Node = player.get_parent()
 	_actor = player.visuals.duplicate(0)
 	world.add_child(_actor)
+	_eyes = preload("res://scripts/cat_eyes.gd").find(_actor)
 	var rig: Dictionary = player._cat_rig
 	_body = _twin(player.visuals, _actor, rig["body"])
 	_body_rest = _body.rotation
@@ -154,6 +156,9 @@ func _apply(delta: float) -> void:
 
 	var tilt := lerpf(-PI / 2.0, -0.35, sit) * (1.0 - stand)
 	_actor.rotation = Vector3(tilt, PI * turn, twitch + wobble)
+	# desmayado: ojos cerrados; al sentarse los abre con un par de parpadeos
+	var abre := _t > 11.6 and not (_t > 12.0 and _t < 12.25) and not (_t > 12.7 and _t < 12.9)
+	preload("res://scripts/cat_eyes.gd").set_open(_eyes, 1.0 if abre else 0.0)
 	var lying := Vector3(0, 0.22, 0.85)
 	var sitting := Vector3(0, -0.45, 0.2)
 	_actor.position = SPOT + lying.lerp(sitting, sit).lerp(Vector3.ZERO, stand)
