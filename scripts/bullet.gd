@@ -493,6 +493,7 @@ func setup(p_direction_xz: Vector3, p_is_enemy: bool, p_speed: float = 14.0, p_d
 			col_shape.shape = _shape_big if p_size_mult > 1.15 else _shape_note
 
 	_add_enemy_deco()
+	preload("res://scripts/bullet_sprite.gd").apply(self, mesh_node, _deco)
 
 var _deco: Node3D = null
 

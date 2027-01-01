@@ -75,10 +75,15 @@ static func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> Me
 	parent.add_child(mi)
 	return mi
 
-static func _flat(parent: Node3D, size: float, mat: Material, pos: Vector3) -> void:
+# Junta todas las manchas del mismo material en una sola malla (un dibujado)
+static func _flat(batch: Dictionary, size: float, mat: Material, pos: Vector3) -> void:
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(size, size)
-	_mesh(parent, quad, mat, pos)
+	if not batch.has(mat):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		batch[mat] = st
+	batch[mat].append_from(quad, 0, Transform3D(Basis(), pos))
 
 static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) -> void:
 	statue_spots.clear()
@@ -87,6 +92,7 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 	_prepare()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(coord)) + 77
+	var batch: Dictionary = {}
 
 	# 2 a 4 estatuas, mirando al centro
 	var spots := [Vector3(-23, 0, -13), Vector3(23, 0, -13), Vector3(-23, 0, 11), Vector3(23, 0, 11), Vector3(-9, 0, -15), Vector3(9, 0, -15)]
@@ -117,17 +123,22 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 	# rayos de luz que entran del techo
 	for i in (0 if type == "start" else rng.randi_range(2, 3)):   # en el inicio alumbra la luna
 		var at := Vector3(rng.randf_range(-22.0, 22.0), 0, rng.randf_range(-13.0, 12.0))
-		var ray := _mesh(parent, _ray, _ray_mat, at + Vector3(0, 4.8, -0.9))
-		ray.rotation.x = deg_to_rad(11.0)
-		_flat(parent, 6.0, _pool_mat, at + Vector3(0, 0.06, 0))
+		if not batch.has(_ray_mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			batch[_ray_mat] = st
+		batch[_ray_mat].append_from(_ray, 0, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(11.0)), at + Vector3(0, 4.8, -0.9)))
+		_flat(batch, 6.0, _pool_mat, at + Vector3(0, 0.06, 0))
 
 	# rincones oscuros
 	var corners := [Vector3(-25, 0, -15), Vector3(25, 0, -15), Vector3(-25, 0, 14), Vector3(25, 0, 14), Vector3(-14, 0, 2), Vector3(14, 0, -3)]
 	for i in rng.randi_range(3, 4):
 		var dark: Vector3 = corners.pop_at(rng.randi_range(0, corners.size() - 1))
 		var size := rng.randf_range(13.0, 18.0)
-		_flat(parent, size, _dark_mats[0], dark + Vector3(0, 0.05 + i * 0.002, 0))
-		_flat(parent, size * 0.8, _dark_mats[1], dark + Vector3(0, 1.9 + i * 0.002, 0))
+		# solo la sombra del piso: la capa flotante costaba mucho relleno
+		_flat(batch, size, _dark_mats[0], dark + Vector3(0, 0.05 + i * 0.002, 0))
+	for mat in batch:
+		_mesh(parent, batch[mat].commit(), mat, Vector3.ZERO)
 
 # True si ahí hay un pilar, un muro o una estatua
 static func blocked(arena: Node, pos: Vector3, radius: float) -> bool:

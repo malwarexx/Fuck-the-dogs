@@ -14,46 +14,9 @@ static func is_open(coord: Vector2i, type: String) -> bool:
 		return false
 	return absi(hash(str(coord))) % 4 == 0
 
-# Manchas de luz y sombra pintadas en el piso (sin coste de luces reales)
-static func _paint_mat(color: Color, add: bool, radial: bool) -> StandardMaterial3D:
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([color, Color(color, color.a * 0.55), Color(color, 0.0)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.width = 64
-	tex.height = 64
-	tex.fill = GradientTexture2D.FILL_RADIAL if radial else GradientTexture2D.FILL_LINEAR
-	tex.fill_from = Vector2(0.5, 0.5) if radial else Vector2(0.5, 0.0)
-	tex.fill_to = Vector2(1.0, 0.5) if radial else Vector2(0.5, 1.0)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	if add:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_texture = tex
-	return m
-
-static func _spot(bag: Dictionary, key: String, at: Vector3, size: float, y: float = 0.066) -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(size, size)
-	_add(bag, key, plane, Transform3D(Basis(), Vector3(at.x, y, at.z)))
-
 static func _mat(key: String) -> Material:
 	if _mats.has(key):
 		return _mats[key]
-	if key.begins_with("p_"):
-		var paint: StandardMaterial3D
-		match key:
-			"p_shade": paint = _paint_mat(Color(0.0, 0.0, 0.04, 0.72), false, true)
-			"p_wall": paint = _paint_mat(Color(0.0, 0.0, 0.05, 0.75), false, false)
-			"p_cyan": paint = _paint_mat(Color(0.25, 0.85, 1.0, 0.42), true, true)
-			"p_violet": paint = _paint_mat(Color(0.70, 0.35, 1.0, 0.42), true, true)
-			"p_warm": paint = _paint_mat(Color(1.0, 0.55, 0.22, 0.34), true, true)
-			_: paint = _paint_mat(Color(0.62, 0.72, 1.0, 0.20), true, true)
-		_mats[key] = paint
-		return paint
 	var m: StandardMaterial3D
 	match key:
 		"ceil":
@@ -165,19 +128,6 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 			_cone(bag, "rock", Vector3(sp.x, 8.4, sp.z), Vector3(sp.x, 10.6, sp.z), 1.25, 0.7)
 			_cone(bag, "rock", Vector3(sp.x, 10.6, sp.z), Vector3(sp.x, CEIL, sp.z), 0.7, 1.9)
 
-	# sombra pintada al pie de las cuatro paredes y de cada pilar
-	for side in [[Vector3(0, 0, -hz + 2.0), 0.0, hx], [Vector3(0, 0, hz - 2.0), PI, hx],
-			[Vector3(-hx + 2.0, 0, 0), PI / 2.0, hz], [Vector3(hx - 2.0, 0, 0), -PI / 2.0, hz]]:
-		var strip := PlaneMesh.new()
-		strip.size = Vector2(float(side[2]) * 2.0, 4.0)
-		_add(bag, "p_wall", strip, Transform3D(Basis(Vector3.UP, side[1]), side[0] + Vector3(0, 0.062, 0)))
-	for sp in arena.pillar_spots:
-		_spot(bag, "p_shade", sp + Vector3(0.7, 0, 0.5), 6.0)
-	# charcos de luz: claros de luna en el centro o antorchas cálidas
-	for i in 7:
-		var at := Vector3(rng.randf_range(-hx + 4.0, hx - 4.0), 0, rng.randf_range(-hz + 4.0, hz - 4.0))
-		_spot(bag, "p_moon" if open else "p_warm", at, rng.randf_range(6.0, 11.0), 0.068)
-
 	# ramas gigantes que salen de las paredes y raíces que bajan por ellas
 	for i in rng.randi_range(9, 12):
 		var e := _edge(rng, 0.3)
@@ -192,10 +142,7 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 	for i in 34:
 		var e := _edge(rng, rng.randf_range(0.5, 1.7))
 		var p: Vector3 = e[0]
-		var kind := rng.randi_range(0, 3)
-		if kind < 2:
-			_spot(bag, "p_shade", p + Vector3(0.4, 0, 0.3), rng.randf_range(2.4, 3.6))
-		match kind:
+		match rng.randi_range(0, 3):
 			0:
 				for k in 3:
 					var q := p + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.8, 0.8))
@@ -205,7 +152,6 @@ static func build(parent: Node3D, arena: Node, coord: Vector2i, type: String) ->
 					_box(bag, "rock", Vector3.ONE * rng.randf_range(0.35, 1.0), p + Vector3(rng.randf_range(-1.0, 1.0), 0.25, rng.randf_range(-1.0, 1.0)), Vector3(rng.randf(), rng.randf(), rng.randf()))
 			2:
 				var color := "cyan" if rng.randf() < 0.5 else "violet"
-				_spot(bag, "p_" + color, p, 5.5, 0.068)
 				for k in 4:
 					var lean := Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.7, 1.8), rng.randf_range(-0.6, 0.6))
 					_cone(bag, color, p, p + lean, 0.18, 0.02, 4)

@@ -31,13 +31,35 @@ static func _cyl(top: float, bottom: float, h: float) -> Callable:
 		m.rings = 1
 		return m
 
-static func build_jar(root: Node3D) -> void:
+static var _jar_mesh: ArrayMesh = null
+
+static func _build_jar_parts(root: Node3D) -> void:
 	var clay := PS2Materials.make_flat_mat(Color(0.62, 0.30, 0.18), 0.8)
 	var band := PS2Materials.make_flat_mat(Color(0.24, 0.10, 0.28), 0.8)
 	_part(root, "j1", _cyl(0.34, 0.20, 0.34), clay, Vector3(0, 0.17, 0))
 	_part(root, "j2", _cyl(0.15, 0.34, 0.30), clay, Vector3(0, 0.49, 0))
 	_part(root, "j3", _cyl(0.355, 0.355, 0.07), band, Vector3(0, 0.34, 0))
 	_part(root, "j4", _cyl(0.20, 0.15, 0.10), band, Vector3(0, 0.69, 0))
+
+static func build_jar(root: Node3D) -> void:
+	if _jar_mesh == null:
+		var temp := Node3D.new()
+		_build_jar_parts(temp)
+		var tools: Dictionary = {}
+		for p in temp.get_children():
+			var mat: Material = p.material_override
+			if not tools.has(mat):
+				tools[mat] = SurfaceTool.new()
+			tools[mat].append_from(p.mesh, 0, p.transform)
+		_jar_mesh = ArrayMesh.new()
+		for mat in tools:
+			tools[mat].commit(_jar_mesh)
+			_jar_mesh.surface_set_material(_jar_mesh.get_surface_count() - 1, mat)
+		temp.free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _jar_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
 static func build_bomb(root: Node3D) -> MeshInstance3D:
 	var sphere := func():
