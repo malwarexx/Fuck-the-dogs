@@ -1195,6 +1195,11 @@ func _resolve_aim_ray(origin: Vector3, dir: Vector3, is_locked: bool) -> Vector3
 			return p_center + flat * 10.0
 		if ahead > 40.0:
 			return fallback
+		# la cámara va al hombro: si la mira cae cerca, apuntar ahí tuerce el disparo.
+		# Se usa un punto lejano de la misma línea de la mira para que el gato apunte al frente.
+		var lejos := maxf(ahead, 24.0) - (origin - p_center).dot(flat)
+		var punto := origin + flat * lejos
+		return Vector3(punto.x, Bullet.BULLET_Y, punto.z)
 	else:
 		if off.length() < 1.1:
 			return p_center + flat * 3.0
