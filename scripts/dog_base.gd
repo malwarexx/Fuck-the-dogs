@@ -59,6 +59,10 @@ func _ready() -> void:
 	_build_hp_bar()
 	_update_hp_bar()
 
+	var sprite := preload("res://scripts/enemy_sprite.gd").new()
+	sprite.setup(self)
+	add_child(sprite)
+
 static var _hp_border_mesh: QuadMesh = null
 static var _hp_trough_mesh: QuadMesh = null
 static var _hp_fg_mesh: QuadMesh = null
