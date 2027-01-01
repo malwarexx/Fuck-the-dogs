@@ -70,9 +70,11 @@ static func build_rig() -> Dictionary:
 		for k in 2:
 			_box(head, Vector3(0.13, 0.012, 0.012), Vector3(side * 0.24, -0.15 - k * 0.05, 0.27), white, Vector3(0, 0, side * (8.0 - k * 16.0)))
 	var eyes = _box(head, Vector3(0.15, 0.16, 0.04), Vector3(-0.145, 0.03, 0.225), black)
-	_box(head, Vector3(0.15, 0.16, 0.04), Vector3(0.145, 0.03, 0.225), black)
+	var ojo_der = _box(head, Vector3(0.15, 0.16, 0.04), Vector3(0.145, 0.03, 0.225), black)
+	eyes.name = "Ojo1"
+	ojo_der.name = "Ojo2"
 	for side in [-1.0, 1.0]:
-		_box(head, Vector3(0.045, 0.05, 0.02), Vector3(side * 0.145 - 0.03, 0.07, 0.252), white)
+		_box(head, Vector3(0.045, 0.05, 0.02), Vector3(side * 0.145 - 0.03, 0.07, 0.252), white).name = "Brillo%d" % (1 if side < 0 else 2)
 	# brillo arcano en los ojos (se enciende al dibujar o lanzar runas)
 	var eye_glow_mat = PS2Materials.make_unshaded(Color(0.76, 0.46, 1.0, 0.0), true)
 	var eye_glow_l = _box(head, Vector3(0.11, 0.12, 0.018), Vector3(-0.145, 0.03, 0.248), eye_glow_mat)

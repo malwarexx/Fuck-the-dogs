@@ -883,9 +883,6 @@ func _ready() -> void:
 	for child in visuals.find_children("*", "MeshInstance3D", true, false):
 		_visuals_meshes.append(child as MeshInstance3D)
 
-	var sprite := preload("res://scripts/cat_sprite.gd").new()
-	sprite.player = self
-	add_child(sprite)
 
 	weapon_pivot = Node3D.new()
 	weapon_pivot.name = "WeaponPivot"

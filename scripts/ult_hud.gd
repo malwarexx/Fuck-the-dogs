@@ -18,6 +18,7 @@ var _active: bool = false
 var _model: Node3D = null
 var _view: SubViewport = null
 var _redraw_time: float = 0.0
+var _eyes: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -35,7 +36,7 @@ func _build_portrait() -> void:
 	if not is_instance_valid(player) or player.visuals == null:
 		return
 	_view = SubViewport.new()
-	_view.size = Vector2i(92, 92)
+	_view.size = Vector2i(46, 46)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -79,6 +80,12 @@ func _build_portrait() -> void:
 	picture.texture = _view.get_texture()
 	picture.position = Vector2(4, 4)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# estilo pixel art: dibujo chico ampliado, con contorno y sombra
+	picture.scale = Vector2(2, 2)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.material = ShaderMaterial.new()
+	picture.material.shader = preload("res://scripts/pixel_cat.gdshader")
+	_eyes = preload("res://scripts/cat_eyes.gd").find(_model)
 	add_child(picture)
 
 func _read_charge() -> void:
@@ -111,11 +118,18 @@ func _process(delta: float) -> void:
 	_shown = move_toward(_shown, 1.0 if _active else _ratio, delta * 1.5)
 	if is_instance_valid(_model):
 		var ready = _ratio >= 1.0
-		_model.rotation.y = sin(_t * 1.4) * 0.35
+		# gestos: parpadea (a veces doble) y mira a los lados
+		var b := fmod(_t, 3.1)
+		var cerrado := b > 2.95 or (b > 2.65 and b < 2.75)
+		preload("res://scripts/cat_eyes.gd").set_open(_eyes, 0.0 if cerrado else 1.0)
+		var g := fmod(_t, 8.0)
+		var mira := 0.45 if g > 4.0 and g < 5.2 else (-0.45 if g > 5.6 and g < 6.8 else 0.0)
+		_model.rotation.y = lerpf(_model.rotation.y, mira, minf(1.0, delta * 10.0))
+		_model.rotation.z = sin(_t * 2.0) * 0.05
 		_model.position.y = absf(sin(_t * (7.0 if ready or _active else 2.5))) * (0.09 if ready or _active else 0.03)
 		# el retrato se redibuja a ~20 fps, no en cada frame
 		_redraw_time += delta
-		if _redraw_time >= 0.05:
+		if _redraw_time >= 0.04:
 			_redraw_time = 0.0
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()

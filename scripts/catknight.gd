@@ -74,6 +74,19 @@ static func _solid(parent: Node3D, size: Vector3, pos: Vector3, c: Color, rot: V
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
+		# textura pixel art: trama de tela/pelaje con motas y costuras
+		var img := Image.create(16, 16, false, Image.FORMAT_RGB8)
+		for x in 16:
+			for y in 16:
+				var v := 0.90 + 0.10 * float((x * 7 + y * 13 + x * y) % 5) / 4.0
+				if (x + y * 2) % 8 == 0: v = 0.74
+				if y % 8 == 7 and x % 4 < 2: v = 0.62
+				if (x * 5 + y * 3) % 23 == 0: v = 1.0
+				img.set_pixel(x, y, Color(v, v, v))
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 3.0
 		_mats["fur"] = m
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mats[key]
@@ -139,6 +152,7 @@ static func build_rig() -> Dictionary:
 	_box(head_n, Vector3(0.012, 0.05, 0.02), Vector3(0, 0.585, 0.30), Color(0.45, 0.30, 0.22))
 	var eyes: MeshInstance3D
 	var eyes_n: Node3D = pivot.call(head_n, Vector3(0, 0.715, 0))
+	eyes_n.name = "EyesN"
 	var ears: Array[Node3D] = []
 	for side in [-1.0, 1.0]:
 		var x: float = side * 0.155
@@ -166,16 +180,28 @@ static func build_rig() -> Dictionary:
 		_solid(head_n, Vector3(0.09, 0.05, 0.015), Vector3(side * 0.27, 0.60, 0.25), Color(0.94, 0.58, 0.55))
 		for row in [-1.0, 1.0]:
 			_solid(head_n, Vector3(0.24, 0.012, 0.012), Vector3(side * 0.34, 0.575 + row * 0.028, 0.28), Color.WHITE, Vector3(0, 0, side * row * 9.0))
+	# detalles: manchas, cinturón con hebilla, bufanda y ribete de la gorra
+	for side in [-1.0, 1.0]:
+		for k in 3:
+			_solid(head_n, Vector3(0.02, 0.05, 0.16 - k * 0.03), Vector3(side * 0.345, 0.80 - k * 0.09, 0.02), stripe)
+			_solid(body, Vector3(0.015, 0.045, 0.18), Vector3(side * 0.205, 0.28 - k * 0.12, -0.02), stripe)
+	_solid(body, Vector3(0.43, 0.09, 0.33), Vector3(0, -0.07, 0), Color(0.36, 0.20, 0.12))
+	_solid(body, Vector3(0.11, 0.11, 0.03), Vector3(0, -0.07, 0.175), gold)
+	_solid(body, Vector3(0.50, 0.09, 0.38), Vector3(0, 0.49, 0), Color(0.55, 0.16, 0.75))
+	_solid(body, Vector3(0.09, 0.24, 0.03), Vector3(0.12, 0.34, 0.20), Color(0.55, 0.16, 0.75), Vector3(0, 0, 10))
+	_solid(head_n, Vector3(0.49, 0.03, 0.42), Vector3(0, 1.02, 0.0), Color(0.15, 0.85, 0.90))
 	var arm_l: Node3D = pivot.call(body, Vector3(-0.24, 0.34, 0))
 	var arm_r: Node3D = pivot.call(body, Vector3(0.24, 0.34, 0))
 	for arm in [arm_l, arm_r]:
 		_solid(arm, Vector3(0.13, 0.36, 0.14), Vector3(0, -0.16, 0), fur)
 		_solid(arm, Vector3(0.15, 0.11, 0.17), Vector3(0, -0.37, 0.01), light)
+		_solid(arm, Vector3(0.16, 0.09, 0.17), Vector3(0, -0.28, 0), Color(0.20, 0.45, 0.95))
 	var leg_l: Node3D = pivot.call(root, Vector3(-0.11, 0.62, 0))
 	var leg_r: Node3D = pivot.call(root, Vector3(0.11, 0.62, 0))
 	for leg in [leg_l, leg_r]:
 		_solid(leg, Vector3(0.18, 0.54, 0.20), Vector3(0, -0.27, 0), fur)
 		_solid(leg, Vector3(0.20, 0.11, 0.27), Vector3(0, -0.57, 0.04), light)
+		_solid(leg, Vector3(0.205, 0.14, 0.23), Vector3(0, -0.46, 0.01), Color(0.36, 0.20, 0.12))
 	var tail: Node3D = pivot.call(body, Vector3(0, -0.02, -0.14))
 	_box(tail, Vector3(0.09, 0.09, 0.30), Vector3(0, 0.05, -0.14), fur, Vector3(25, 0, 0))
 	_box(tail, Vector3(0.09, 0.28, 0.09), Vector3(0, 0.25, -0.29), stripe)
@@ -191,68 +217,60 @@ static func build_rig() -> Dictionary:
 
 # El stand: coloso de obsidiana con cuernos, capa rasgada y mandoble de cristal
 static func build_stand() -> Dictionary:
-	var armor := Color(0.20, 0.21, 0.30)
-	var plate := Color(0.50, 0.55, 0.68)
-	var gold := Color(1.0, 0.76, 0.22)
-	var gold_hi := Color(1.0, 0.92, 0.55)
-	var steel := Color(0.88, 0.93, 1.0)
-	var crystal := Color(0.45, 0.95, 1.0)
-	var cloth := Color(0.55, 0.07, 0.18)
+	var ink := Color(0.14, 0.05, 0.30)
+	var pink := Color(1.0, 0.20, 0.70)
+	var cyan := Color(0.15, 1.0, 0.95)
+	var lime := Color(0.65, 1.0, 0.15)
+	var sun := Color(1.0, 0.80, 0.10)
+	var pale := Color(0.93, 0.90, 1.0)
 	var root = Node3D.new()
 	var body = Node3D.new()
 	body.scale = Vector3.ONE * 1.1
 	root.add_child(body)
-	# torso delgado con cintura estrecha
-	_solid(body, Vector3(0.48, 0.34, 0.28), Vector3(0, 1.57, 0), plate)
-	_solid(body, Vector3(0.52, 0.05, 0.31), Vector3(0, 1.74, 0), gold)
-	_solid(body, Vector3(0.11, 0.11, 0.05), Vector3(0, 1.58, 0.16), crystal, Vector3(0, 0, 45))
-	_solid(body, Vector3(0.20, 0.26, 0.18), Vector3(0, 1.27, 0), armor)
-	_solid(body, Vector3(0.34, 0.09, 0.26), Vector3(0, 1.11, 0), gold)
+	# pecho en V, corazón y cintura flotante
+	_solid(body, Vector3(0.62, 0.18, 0.30), Vector3(0, 1.72, 0), ink)
+	_solid(body, Vector3(0.40, 0.24, 0.27), Vector3(0, 1.52, 0), ink)
+	_solid(body, Vector3(0.17, 0.17, 0.05), Vector3(0, 1.62, 0.17), pink, Vector3(0, 0, 45))
+	_solid(body, Vector3(0.07, 0.07, 0.05), Vector3(0, 1.62, 0.19), sun, Vector3(0, 0, 45))
+	_solid(body, Vector3(0.30, 0.10, 0.24), Vector3(0, 1.20, 0), cyan)
+	# máscara de porcelana con tres ojos y orejas de gato
+	_solid(body, Vector3(0.34, 0.34, 0.28), Vector3(0, 2.08, 0), pale)
+	_solid(body, Vector3(0.09, 0.045, 0.02), Vector3(-0.08, 2.09, 0.15), ink, Vector3(0, 0, -18))
+	_solid(body, Vector3(0.09, 0.045, 0.02), Vector3(0.08, 2.09, 0.15), ink, Vector3(0, 0, 18))
+	_solid(body, Vector3(0.05, 0.09, 0.02), Vector3(0, 2.18, 0.15), pink)
 	for side in [-1.0, 1.0]:
-		_solid(body, Vector3(0.14, 0.26, 0.05), Vector3(side * 0.13, 0.96, 0.10), plate, Vector3(-8, 0, side * 14))
-		# hombreras pequeñas y puntiagudas
-		_solid(body, Vector3(0.24, 0.13, 0.28), Vector3(side * 0.36, 1.75, 0), plate, Vector3(0, 0, -side * 20))
-		_solid(body, Vector3(0.26, 0.04, 0.30), Vector3(side * 0.37, 1.67, 0), gold, Vector3(0, 0, -side * 20))
-		_solid(body, Vector3(0.06, 0.20, 0.06), Vector3(side * 0.45, 1.88, 0), gold_hi, Vector3(0, 0, -side * 35))
-		# cuernos finos
-		_solid(body, Vector3(0.20, 0.06, 0.06), Vector3(side * 0.20, 2.17, 0), gold, Vector3(0, 0, side * 35))
-		_solid(body, Vector3(0.045, 0.27, 0.045), Vector3(side * 0.30, 2.34, 0), gold_hi, Vector3(0, 0, -side * 8))
-	for i in 4:   # estela espectral fina
-		_solid(body, Vector3(0.19 - i * 0.04, 0.17, 0.15 - i * 0.03), Vector3(0, 0.92 - i * 0.19, -i * 0.08), Color(0.32 + i * 0.09, 0.20 + i * 0.17, 0.62 + i * 0.11))
-	_solid(body, Vector3(0.27, 0.30, 0.27), Vector3(0, 2.02, 0.01), armor)
-	_solid(body, Vector3(0.30, 0.06, 0.30), Vector3(0, 2.17, 0.01), plate)
-	_solid(body, Vector3(0.21, 0.045, 0.02), Vector3(0, 2.04, 0.16), crystal)
-	_solid(body, Vector3(0.035, 0.12, 0.02), Vector3(0, 1.94, 0.16), crystal)
-	_solid(body, Vector3(0.05, 0.22, 0.14), Vector3(0, 2.29, -0.05), cloth)
-	# capa estrecha
-	_solid(body, Vector3(0.50, 0.52, 0.04), Vector3(0, 1.46, -0.21), cloth, Vector3(10, 0, 0))
-	for i in 3:
-		_solid(body, Vector3(0.14, 0.38 + (i % 2) * 0.24, 0.035), Vector3((i - 1) * 0.17, 1.02 - (i % 2) * 0.12, -0.30), cloth, Vector3(14, 0, (i - 1) * 5))
-	# brazo libre
-	_solid(body, Vector3(0.10, 0.34, 0.11), Vector3(-0.40, 1.46, 0.02), armor, Vector3(-14, 0, -10))
-	_solid(body, Vector3(0.13, 0.28, 0.14), Vector3(-0.45, 1.18, 0.12), plate, Vector3(-30, 0, -6))
-	_solid(body, Vector3(0.16, 0.06, 0.17), Vector3(-0.45, 1.28, 0.08), gold, Vector3(-30, 0, -6))
+		_solid(body, Vector3(0.11, 0.24, 0.08), Vector3(side * 0.15, 2.34, 0), ink, Vector3(0, 0, -side * 22))
+		_solid(body, Vector3(0.05, 0.13, 0.03), Vector3(side * 0.15, 2.33, 0.05), pink, Vector3(0, 0, -side * 22))
+		_solid(body, Vector3(0.03, 0.14, 0.02), Vector3(side * 0.12, 1.98, 0.15), cyan)
+		# hombreras escalonadas de colores
+		for k in 3:
+			_solid(body, Vector3(0.22 - k * 0.04, 0.07, 0.30 - k * 0.05), Vector3(side * (0.40 + k * 0.08), 1.80 + k * 0.08, 0), [pink, sun, lime][k], Vector3(0, 0, side * 24))
+	# cintas que ondulan en lugar de piernas
+	for side in [-1.0, 0.0, 1.0]:
+		for k in 6:
+			_solid(body, Vector3(0.13 - k * 0.015, 0.18, 0.05), Vector3(side * (0.14 + k * 0.035) + sin(k * 1.4 + side) * 0.07, 1.06 - k * 0.15, -k * 0.07), [ink, pink, cyan, sun, lime, pink][k], Vector3(14, 0, side * 10))
+	# brazo libre en guardia de esgrima, detrás de la cabeza
+	_solid(body, Vector3(0.10, 0.36, 0.11), Vector3(-0.46, 1.66, -0.02), ink, Vector3(0, 0, -62))
+	_solid(body, Vector3(0.09, 0.32, 0.10), Vector3(-0.62, 1.87, -0.02), pale, Vector3(0, 0, 8))
 	_merge(body)
-	var shards = Node3D.new()
-	shards.position = Vector3(0, 1.45, 0)
+	var shards = Node3D.new()   # aureola arcoíris que gira
+	shards.position = Vector3(0, 1.75, -0.18)
 	body.add_child(shards)
-	for i in 4:
-		var ang := i * TAU / 4.0 + 0.4
-		_solid(shards, Vector3(0.05, 0.19, 0.05), Vector3(cos(ang) * 0.82, (i % 2) * 0.3 - 0.15, sin(ang) * 0.6), crystal, Vector3(0, 45, 20))
+	for i in 12:
+		var ang := i * TAU / 12.0
+		_solid(shards, Vector3(0.07, 0.26 if i % 2 == 0 else 0.15, 0.05), Vector3(cos(ang) * 0.80, sin(ang) * 0.80, 0), Color.from_hsv(i / 12.0, 0.85, 1.0), Vector3(0, 0, rad_to_deg(ang) - 90.0))
 	_merge(shards)
 	var arm = Node3D.new()
 	arm.position = Vector3(0.44, 1.55, 0)
 	body.add_child(arm)
-	_solid(arm, Vector3(0.11, 0.11, 0.42), Vector3(0, 0, 0.20), armor)
-	_solid(arm, Vector3(0.15, 0.15, 0.22), Vector3(0, 0, 0.48), plate)
-	_solid(arm, Vector3(0.18, 0.18, 0.05), Vector3(0, 0, 0.39), gold)
-	_solid(arm, Vector3(0.30, 0.30, 0.05), Vector3(0, 0, 0.64), gold)
-	_solid(arm, Vector3(0.20, 0.20, 0.07), Vector3(0, 0, 0.69), gold_hi)
-	_solid(arm, Vector3(0.04, 0.04, 0.28), Vector3(0, -0.15, 0.52), gold)
-	_solid(arm, Vector3(0.56, 0.035, 0.035), Vector3(0, 0, 0.61), gold)
-	_solid(arm, Vector3(0.04, 0.055, 1.80), Vector3(0, 0, 1.62), steel)
-	_solid(arm, Vector3(0.015, 0.07, 1.60), Vector3(0, 0, 1.52), crystal)
-	_solid(arm, Vector3(0.025, 0.03, 0.22), Vector3(0, 0, 2.62), Color.WHITE)
+	_solid(arm, Vector3(0.11, 0.11, 0.44), Vector3(0, 0, 0.20), ink)
+	_solid(arm, Vector3(0.14, 0.14, 0.22), Vector3(0, 0, 0.50), pale)
+	# cazoleta de estoque y hoja arcoíris
+	for k in 4:
+		_solid(arm, Vector3(0.34 - k * 0.07, 0.34 - k * 0.07, 0.04), Vector3(0, 0, 0.62 + k * 0.04), [sun, pink, cyan, lime][k], Vector3(0, 0, k * 22.5))
+	for k in 8:
+		_solid(arm, Vector3(0.05, 0.065, 0.24), Vector3(0, 0, 0.88 + k * 0.23), Color.from_hsv(0.5 + k * 0.06, 0.65, 1.0))
+	_solid(arm, Vector3(0.025, 0.03, 0.22), Vector3(0, 0, 2.70), Color.WHITE)
 	_merge(arm)
 	return {"root": root, "body": body, "arm": arm, "shards": shards}
 

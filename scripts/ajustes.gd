@@ -10,6 +10,7 @@ const OPCIONES := [
 	["particulas", "Partículas", [0, 1, 2], ["Nada", "Pocas", "Todas"]],
 	["sangre", "Sangre", [0, 1, 2], ["Nada", "Poca", "Toda"]],
 	["pasto", "Pasto", [0, 1, 2], ["Nada", "Poco", "Todo"]],
+	["psicodelia", "Psicodelia", [false, true], ["No", "Sí"]],
 	["niebla", "Niebla", [false, true], ["No", "Sí"]],
 	["luz_real", "Luz del gato", [false, true], ["Pintada", "Del motor"]],
 	["contador", "Mostrar FPS", [false, true], ["No", "Sí"]],
@@ -28,6 +29,8 @@ var particulas := 2
 var sangre := 2
 var pasto := 2
 var niebla := true
+var psicodelia := true
+var _tinte: ColorRect
 var luz_real := true
 var contador := false
 
@@ -46,6 +49,18 @@ func _ready() -> void:
 			var v = cfg.get_value("video", op[0], get(op[0]))
 			if v in op[2]:
 				set(op[0], v)
+	# baño de color arcoíris sobre el 3D (el HUD queda encima, sin teñir)
+	var capa := CanvasLayer.new()
+	capa.layer = 0
+	add_child(capa)
+	_tinte = ColorRect.new()
+	_tinte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tinte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nrender_mode blend_mul, unshaded;\nvoid fragment() {\n\tfloat onda = TIME * 0.7 + UV.x * 3.0 + UV.y * 2.0 + sin(UV.y * 6.0 + TIME) * 0.6;\n\tCOLOR = vec4(0.90 + 0.22 * cos(onda + vec3(0.0, 2.1, 4.2)), 1.0);\n}"
+	_tinte.material = ShaderMaterial.new()
+	_tinte.material.shader = sh
+	capa.add_child(_tinte)
 	_crear_interfaz()
 	aplicar()
 
@@ -118,6 +133,7 @@ func _guardar() -> void:
 
 func aplicar() -> void:
 	Engine.max_fps = fps
+	_tinte.visible = psicodelia
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	var modo := DisplayServer.window_get_mode()
 	var es_completa := modo == DisplayServer.WINDOW_MODE_FULLSCREEN or modo == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN

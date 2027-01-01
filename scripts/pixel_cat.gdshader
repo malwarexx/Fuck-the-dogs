@@ -14,5 +14,5 @@ void fragment() {
 		else if (texture(TEXTURE, UV + p * 3.0).a < 0.5) c.rgb *= vec3(0.62, 0.58, 0.76);
 		c.a = 1.0;
 	}
-	COLOR = c * COLOR;
+	COLOR = c;
 }

@@ -2,6 +2,10 @@ extends RefCounted
 # Abre y cierra los ojos de cualquier gatito (para parpadeos y desmayos)
 static func find(root: Node) -> Array:
 	var out: Array = []
+	for n in root.find_children("Ojo*", "Node3D", true, false) + root.find_children("Brillo*", "Node3D", true, false):   # mago
+		out.append({"node": n, "ocultar": str(n.name).begins_with("Brillo")})
+	for n in root.find_children("EyesN*", "Node3D", true, false):   # catknight
+		out.append({"node": n})
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m = mi.material_override
 		if mi.mesh == null or not m is StandardMaterial3D or m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or m.transparency != 0:
@@ -14,6 +18,13 @@ static func find(root: Node) -> Array:
 
 static func set_open(eyes: Array, open: float) -> void:
 	for e in eyes:
+		if e.has("node"):
+			if is_instance_valid(e["node"]):
+				if e.get("ocultar", false):
+					e["node"].visible = open > 0.5
+					continue
+				e["node"].scale.y = lerpf(0.14, 1.0, open)
+			continue
 		var mi: MeshInstance3D = e["mi"]
 		if not is_instance_valid(mi):
 			continue
