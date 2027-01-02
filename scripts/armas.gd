@@ -4,6 +4,7 @@ const Tier = preload("res://scripts/armas_tier.gd")
 var player: Node3D = null
 var fuera := false    # ¿la quiere afuera?
 var t := 0.0          # 0 guardada, 1 en la mano
+var _fx := 0.0
 
 func lista() -> bool:
 	return t >= 0.7 or player.character_id == "pelu"   # Pelu muerde: no saca nada
@@ -27,6 +28,13 @@ func _process(delta: float) -> void:
 		if Controls.is_shoot():   # atacar la saca sola
 			sacar()
 		t = move_toward(t, 1.0 if fuera else 0.0, delta * 2.8)
+	# destello del arma al atacar
+	_fx -= delta
+	if _fx <= 0.0 and t >= 0.7 and not player.is_cinematic_frozen and Controls.is_shoot():
+		_fx = 0.25
+		var frente: Vector3 = player.visuals.global_basis.z.normalized()
+		preload("res://scripts/efectos_tier.gd").lanzar(get_tree().current_scene,
+			player.global_position + frente * 0.9 + Vector3(0, 0.8, 0), player.character_id, player.class_level(), 0.5)
 	var ver := t > 0.01
 	var falta := 1.0 - t
 	var rebote := t + sin(t * PI) * 0.25   # se pasa un poco y vuelve

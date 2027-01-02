@@ -231,6 +231,7 @@ func take_damage(amount: int) -> void:
 		return
 	amount = preload("res://scripts/perks.gd").damage(self, amount)
 	hp = max(0, hp - amount)
+	preload("res://scripts/efectos_tier.gd").impacto(self)
 	flash_time = 0.11
 	if dog_rig.has("torso"):
 		dog_rig["torso"].material_override = PS2Materials.get_flash_mat()

@@ -83,6 +83,21 @@ static func construir(clase: String) -> Dictionary:
 		_c(ojos, Vector3(0.13, 0.12, 0.02), Vector3(s * 0.15, 0, 0.235), OJOS[datos["ojos"]][1])
 		_c(ojos, Vector3(0.035, 0.09, 0.02), Vector3(s * 0.14, 0, 0.247), Color(0.04, 0.02, 0.06))
 		var x: float = s * 0.22
+		if clase == "catknight" and s > 0:   # cosmético del Stand: una orejita rota, del tipo que lleves
+			match int(datos["orejas"]):
+				0:
+					_c(head, Vector3(0.18, 0.09, 0.10), Vector3(x, 1.005, 0), pelo)
+					_c(head, Vector3(0.06, 0.09, 0.09), Vector3(x + 0.06, 1.08, 0), pelo, -14.0)
+				1:
+					_c(head, Vector3(0.22, 0.17, 0.09), Vector3(x + 0.02, 1.03, 0), pelo, -18.0)
+					_c(head, Vector3(0.07, 0.14, 0.09), Vector3(x + 0.13, 1.15, 0), pelo, -30.0)
+				2:
+					_c(head, Vector3(0.22, 0.08, 0.10), Vector3(x, 1.0, 0), pelo)
+					_c(head, Vector3(0.09, 0.11, 0.10), Vector3(x + 0.07, 1.07, 0), pelo, 30.0)
+				3:
+					_c(head, Vector3(0.13, 0.14, 0.14), Vector3(0.39, 0.90, 0), mancha, 20.0)
+					_c(head, Vector3(0.05, 0.08, 0.12), Vector3(0.45, 0.80, 0), mancha, 35.0)
+			continue
 		match int(datos["orejas"]):
 			0:
 				_c(head, Vector3(0.18, 0.14, 0.10), Vector3(x, 1.03, 0), pelo)
@@ -124,8 +139,6 @@ static func construir(clase: String) -> Dictionary:
 			_c(tapa, Vector3(0.18, 0.04, 0.26), Vector3(s * 0.09, 0, 0), Color(0.45, 0.2, 0.65))
 			_c(tapa, Vector3(0.15, 0.02, 0.22), Vector3(s * 0.09, 0.03, 0), Color(0.95, 0.9, 0.75))
 	_unir(root)
-	if clase == "catknight":
-		_aura(body)
 	return rig
 
 static func _detalles(head: Node3D, body: Node3D, ojos: Node3D, raza: int, pelo: Color, panza: Color, mancha: Color) -> void:
@@ -247,8 +260,6 @@ static func _fijo(clase: String, head: Node3D, body: Node3D) -> void:
 			_c(head, Vector3(0.72, 0.05, 0.08), Vector3(0, 0.995, -0.08), Color(0.12, 0.10, 0.14))
 			for s in [-1.0, 1.0]:
 				_c(head, Vector3(0.10, 0.22, 0.20), Vector3(s * 0.38, 0.76, -0.08), Color(0.85, 0.12, 0.22))
-		"catknight":   # broche (su aura se pone en _aura)
-			_c(body, Vector3(0.09, 0.09, 0.03), Vector3(0.10, 0.38, 0.17), oro, 45.0)
 		"pelu":   # collar con cascabel
 			_c(body, Vector3(0.44, 0.06, 0.34), Vector3(0, 0.45, 0), Color(0.90, 0.15, 0.30))
 			_c(body, Vector3(0.10, 0.10, 0.08), Vector3(0, 0.40, 0.19), oro)
@@ -289,25 +300,3 @@ static func _unir(nodo: Node3D) -> void:
 	unida.mesh = st.commit()
 	unida.material_override = _mat_unido
 	nodo.add_child(unida)
-
-# Aura de la clase Stand: dos envolturas de luz (va después de unir las piezas)
-static func _aura(body: Node3D) -> void:
-	for a in [[0.52, Color(0.55, 0.25, 1.0, 0.20)], [0.66, Color(0.15, 0.90, 1.0, 0.10)]]:
-		var cil := CylinderMesh.new()
-		cil.bottom_radius = a[0]
-		cil.top_radius = a[0] * 0.45
-		cil.height = 1.9
-		cil.radial_segments = 10
-		cil.rings = 1
-		cil.cap_top = false
-		cil.cap_bottom = false
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.albedo_color = a[1]
-		var mi := MeshInstance3D.new()
-		mi.mesh = cil
-		mi.material_override = m
-		mi.position.y = 0.32
-		body.add_child(mi)

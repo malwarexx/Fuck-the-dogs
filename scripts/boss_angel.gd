@@ -319,6 +319,7 @@ func _spawn_giant_telegraph(p_radius: float, p_delay: float) -> void:
 func take_damage(amount: int) -> void:
 	if is_dying or is_invulnerable or is_cinematic:
 		return
+	preload("res://scripts/efectos_tier.gd").impacto(self)
 	var _pl = Main.player_ref
 	if is_instance_valid(_pl):
 		var _dmg_stat := int(Progression.get_data(_pl.character_id).get("dmg", 0))
