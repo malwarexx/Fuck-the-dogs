@@ -302,7 +302,23 @@ func _ready() -> void:
 	_root_node = parts["root"]
 	add_child(parts["root"])
 	_prewarm()
+	_preparar_cuello()
 	global_position = player.global_position
+
+# El gato del creador no trae cuello: se lo ponemos entre el cuerpo y la cabeza
+func _preparar_cuello() -> void:
+	var rig: Dictionary = player._cat_rig
+	if rig.has("neck"):
+		return
+	var body: Node3D = rig["body"]
+	var head: Node3D = rig["head"]
+	var neck := Node3D.new()
+	neck.position = Vector3(0, 0.46, 0)
+	body.add_child(neck)
+	body.remove_child(head)
+	neck.add_child(head)
+	head.position -= neck.position
+	rig["neck"] = neck
 
 func _aim_now() -> Vector3:
 	var a: Vector3 = player._aim_world - player.global_position
@@ -821,8 +837,9 @@ func _animate_kitten() -> void:
 	var blink := fmod(_time, 3.2)
 	rig["eyes_n"].scale.y = 0.12 if blink < 0.11 else 1.0
 	var twitch := sin(_time * 30.0) * 0.22 if fmod(_time, 4.1) < 0.25 else 0.0
-	rig["ears"][0].rotation.z = twitch
-	rig["ears"][1].rotation.z = -sin(_time * 2.0) * 0.04
+	if rig.has("ears"):   # el gato del creador trae las orejas pegadas a la cabeza
+		rig["ears"][0].rotation.z = twitch
+		rig["ears"][1].rotation.z = -sin(_time * 2.0) * 0.04
 	rig["tail"].rotation.y = sin(_time * (11.0 if moving else 3.0)) * 0.45
 	if _flurry_left > 0:   # mientras controlas el ataque sigue señalando
 		neck.rotation = Vector3(0.10, 0.0, -0.10)

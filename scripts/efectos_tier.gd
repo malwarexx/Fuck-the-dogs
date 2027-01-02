@@ -82,7 +82,9 @@ static func impacto(enemigo: Node3D) -> void:
 	lanzar(enemigo.get_tree().current_scene, enemigo.global_position + Vector3(0, 0.8, 0), pl.character_id, pl.class_level(), 1.0)
 
 # tamaño de las balas propias (solo el dibujo, no cambia dónde pegan)
-static func bala(b: Node3D) -> void:
+static func bala(b) -> void:   # sin tipo: la bala puede morir antes de esta llamada diferida
+	if not is_instance_valid(b):
+		return
 	var pl = Main.player_ref
 	if not is_instance_valid(pl) or pl.character_id == "pelu" \
 			or b.projectile_type == "crescent_wave":   # la media luna ya trae su dibujo por nivel
