@@ -5,6 +5,18 @@ var player: Node3D = null
 var fuera := false    # ¿la quiere afuera?
 var t := 0.0          # 0 guardada, 1 en la mano
 var _fx := 0.0
+var exhibir := false   # durante la animación de subida se muestra sola
+
+# Tira el modelo del nivel anterior; _process arma el nuevo y sale otra vez
+func rehacer() -> void:
+	for raiz in [player.weapon_pivot, player.visuals, player._knight]:
+		if raiz != null and is_instance_valid(raiz):
+			Tier.quitar(raiz)
+	for c in player.visuals.find_children("Claws*", "MeshInstance3D", true, false):
+		if c.has_meta("tier"):
+			c.material_override = c.get_meta("original")
+			c.remove_meta("tier")
+	t = 0.0
 
 func lista() -> bool:
 	return t >= 0.7 or player.character_id == "pelu"   # Pelu muerde: no saca nada
@@ -28,17 +40,19 @@ func _process(delta: float) -> void:
 		if Controls.is_shoot():   # atacar la saca sola
 			sacar()
 		t = move_toward(t, 1.0 if fuera else 0.0, delta * 2.8)
+	elif exhibir:
+		t = move_toward(t, 1.0, delta * 2.8)
 	# destello del arma al atacar
 	_fx -= delta
 	if _fx <= 0.0 and t >= 0.7 and not player.is_cinematic_frozen and Controls.is_shoot():
 		_fx = 0.25
 		var frente: Vector3 = player.visuals.global_basis.z.normalized()
 		preload("res://scripts/efectos_tier.gd").lanzar(get_tree().current_scene,
-			player.global_position + frente * 0.9 + Vector3(0, 0.8, 0), player.character_id, player.class_level(), 0.5)
+			player.global_position + frente * 0.9 + Vector3(0, 0.8, 0), player.character_id, player.weapon_level(), 0.5)
 	var ver := t > 0.01
 	var falta := 1.0 - t
 	var rebote := t + sin(t * PI) * 0.25   # se pasa un poco y vuelve
-	var nv := Tier.tier(player.class_level())
+	var nv := Tier.tier(player.weapon_level())
 	var aura: Node = player._cat_rig["body"].get_node_or_null("Poder")
 	if aura != null:
 		aura.rotation.y += delta * 2.5
@@ -59,8 +73,10 @@ func _process(delta: float) -> void:
 				# chafa: un clavo oxidado; imponente: cuchillas largas de luz
 				c.visible = ver and (nv > 0 or str(c.name).begins_with("Claws1"))
 				c.scale = Vector3(1.0, maxf(0.01, rebote + sin(t * PI) * 0.6) * [0.5, 1.0, 2.6][nv], 1.0)
+				c.position.y = -0.41 - 0.065 * c.scale.y   # siempre pegadas a la pata
 				if nv != 1 and not c.has_meta("tier"):
 					c.set_meta("tier", true)
+					c.set_meta("original", c.material_override)
 					var m := StandardMaterial3D.new()
 					m.albedo_color = Color(0.45, 0.28, 0.16) if nv == 0 else Color(0.5, 1.0, 1.0)
 					if nv == 2:

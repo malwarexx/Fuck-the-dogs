@@ -114,6 +114,8 @@ static func construir(clase: String) -> Dictionary:
 		var pierna := _pivote(body, Vector3(s * 0.12, -0.05, 0))
 		_c(pierna, Vector3(0.17, 0.52, 0.19), Vector3(0, -0.30, 0), pelo)
 		_c(pierna, Vector3(0.19, 0.11, 0.26), Vector3(0, -0.57, 0.04), panza)
+		for k in 3:   # deditos: van en la pata para moverse con ella
+			_c(pierna, Vector3(0.012, 0.05, 0.012), Vector3((k - 1) * 0.05, -0.575, 0.173), Color(0.08, 0.05, 0.08))
 		rig["arm_" + lado] = brazo
 		rig["leg_" + lado] = pierna
 		if clase == "negro":   # las garras son su arma: salen con R
@@ -149,8 +151,6 @@ static func _detalles(head: Node3D, body: Node3D, ojos: Node3D, raza: int, pelo:
 			_c(head, Vector3(0.18, 0.012, 0.012), Vector3(s * 0.25, 0.62 - k * 0.045, 0.27), Color(0.95, 0.95, 1.0), s * (8.0 - k * 16.0))
 		_c(head, Vector3(0.05, 0.015, 0.012), Vector3(s * 0.027, 0.578, 0.28), tinta, s * 20.0)   # boca
 		_c(head, Vector3(0.08, 0.16, 0.30), Vector3(s * 0.345, 0.62, 0.02), panza)   # cachetes
-		for k in 3:   # deditos
-			_c(body, Vector3(0.012, 0.05, 0.012), Vector3(s * 0.12 + (k - 1) * 0.05, -0.62, 0.22), tinta)
 	match raza:
 		1:   # calicó: naranja, negro, canela y dorado
 			var negro := Color(0.14, 0.11, 0.14)

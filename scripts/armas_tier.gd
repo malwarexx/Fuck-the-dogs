@@ -17,14 +17,29 @@ static func luz(padre: Node3D, tam: Vector3, pos: Vector3, color: Color, giro :=
 static func _grupo(padre: Node3D, t: int, ocultar: bool, salvo: Node = null) -> Node3D:
 	if padre.has_node("Tier"):
 		return null
+	var ocultos: Array = []
 	if ocultar:
 		for h in padre.get_children():
-			if h is Node3D and h != salvo:
+			if h is Node3D and h != salvo and h.visible:
 				h.visible = false
+				ocultos.append(h)
 	var g := Node3D.new()
+	g.set_meta("ocultos", ocultos)
 	g.name = "Tier"
 	padre.add_child(g)
 	return g
+
+# Deshace el modelo del nivel anterior para poder poner el nuevo
+static func quitar(raiz: Node) -> void:
+	for g in raiz.find_children("Tier", "Node3D", true, false):
+		for n in g.get_meta("ocultos", []):
+			if is_instance_valid(n):
+				n.visible = true
+		g.get_parent().remove_child(g)
+		g.queue_free()
+	for e in raiz.find_children("TierEspada*", "", true, false):
+		e.get_parent().remove_child(e)
+		e.queue_free()
 
 static func guitarra(w: Node3D, t: int) -> void:
 	var g := _grupo(w, t, t == 0)
@@ -68,6 +83,7 @@ static func caballero(k: Node, t: int) -> void:
 	if t == 0:   # muñeco de palo con cacerola
 		for h in k._arm.get_children():
 			h.visible = false
+			g.get_meta("ocultos").append(h)
 		G._c(g, Vector3(0.07, 1.05, 0.07), Vector3(0, 0.62, 0), madera)
 		G._c(g, Vector3(0.30, 0.38, 0.14), Vector3(0, 1.38, 0), Color(0.72, 0.56, 0.34))
 		G._c(g, Vector3(0.22, 0.22, 0.20), Vector3(0, 1.74, 0), Color(0.85, 0.72, 0.50))

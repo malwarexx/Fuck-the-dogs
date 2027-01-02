@@ -1,218 +1,111 @@
 extends CanvasLayer
-# Panel de subida de nivel: elige entre DAÑO / ENERGÍA / RESISTENCIA.
-# Mientras está abierto la partida queda en pausa; se elige con clic o teclas 1-3.
+# Menú de estadísticas: se abre con T, reparte los puntos guardados y pausa la partida.
 
 signal stat_chosen(kind: String)
+signal closed
 
 const OPTIONS := [
-	{
-		"id": "dmg", "title": "DAÑO", "glyph": "ATQ", "color": Color(1.0, 0.42, 0.30),
-		"desc": "+7% de daño en todos tus ataques.",
-	},
-	{
-		"id": "energy", "title": "ENERGÍA", "glyph": "MAG", "color": Color(0.30, 0.82, 1.0),
-		"desc": "+8% de carga de especial y -4% de recarga del dash.",
-	},
-	{
-		"id": "res", "title": "RESISTENCIA", "glyph": "VID", "color": Color(0.48, 0.92, 0.48),
-		"desc": "+1 de vida máxima y -3% de daño recibido.",
-	},
+	{"id": "dmg", "title": "DAÑO", "color": Color(1.0, 0.42, 0.30), "desc": "+7% de daño en todos tus ataques"},
+	{"id": "energy", "title": "ENERGÍA", "color": Color(0.30, 0.82, 1.0), "desc": "+8% carga de especial, -4% recarga del dash"},
+	{"id": "res", "title": "RESISTENCIA", "color": Color(0.48, 0.92, 0.48), "desc": "+1 vida máxima, -3% daño recibido"},
 ]
 
-var _built := false
-var _root: Control = null
 var _title: Label = null
-var _subtitle: Label = null
-var _cards: Dictionary = {}
-var _current_labels: Dictionary = {}
+var _points: Label = null
+var _rows: Dictionary = {}   # id -> {valor, boton}
 
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	visible = false
 
-func _build() -> void:
-	if _built:
-		return
-	_built = true
-	var root := Control.new()
-	root.name = "Root"
-	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(root)
-	_root = root
+func _label(padre: Node, tam: int, color: Color, texto := "") -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", color)
+	padre.add_child(l)
+	return l
 
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.015, 0.03, 0.78)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
-
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 16)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(col)
-
-	_title = Label.new()
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38))
-	_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-	_title.add_theme_constant_override("shadow_offset_y", 3)
-	col.add_child(_title)
-
-	_subtitle = Label.new()
-	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtitle.add_theme_font_size_override("font_size", 15)
-	_subtitle.add_theme_color_override("font_color", Color(0.90, 0.84, 0.72))
-	col.add_child(_subtitle)
-
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 26)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(row)
-
-	for i in range(OPTIONS.size()):
-		var opt: Dictionary = OPTIONS[i]
-		var kind: String = opt["id"]
-		var tint: Color = opt["color"]
-		var card := Button.new()
-		card.custom_minimum_size = Vector2(236, 306)
-		card.focus_mode = Control.FOCUS_NONE
-		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		card.add_theme_stylebox_override("normal", _card_style(tint, 0.16, 2))
-		card.add_theme_stylebox_override("hover", _card_style(tint, 0.30, 3))
-		card.add_theme_stylebox_override("pressed", _card_style(tint, 0.42, 3))
-		card.pressed.connect(_choose.bind(kind))
-		row.add_child(card)
-		_cards[kind] = card
-
-		var inner := VBoxContainer.new()
-		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-		inner.offset_left = 16.0
-		inner.offset_right = -16.0
-		inner.offset_top = 14.0
-		inner.offset_bottom = -14.0
-		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_theme_constant_override("separation", 8)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(inner)
-
-		var key_lbl := Label.new()
-		key_lbl.text = "[%d]" % (i + 1)
-		key_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		key_lbl.add_theme_font_size_override("font_size", 14)
-		key_lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.66))
-		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(key_lbl)
-
-		var glyph := Label.new()
-		glyph.text = opt["glyph"]
-		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		glyph.add_theme_font_size_override("font_size", 40)
-		glyph.add_theme_color_override("font_color", tint)
-		glyph.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-		glyph.add_theme_constant_override("shadow_offset_y", 3)
-		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(glyph)
-
-		var title := Label.new()
-		title.text = opt["title"]
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.add_theme_font_size_override("font_size", 23)
-		title.add_theme_color_override("font_color", tint)
-		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(title)
-
-		var current := Label.new()
-		current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		current.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		current.add_theme_font_size_override("font_size", 13)
-		current.add_theme_color_override("font_color", Color(0.95, 0.90, 0.76))
-		current.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(current)
-		_current_labels[kind] = current
-
-		var sep := ColorRect.new()
-		sep.color = Color(tint.r, tint.g, tint.b, 0.45)
-		sep.custom_minimum_size = Vector2(150, 2)
-		sep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(sep)
-
-		var desc := Label.new()
-		desc.text = opt["desc"]
-		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(196, 0)
-		desc.add_theme_font_size_override("font_size", 14)
-		desc.add_theme_color_override("font_color", Color(0.92, 0.90, 0.86))
-		desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(desc)
-
-	var hint := Label.new()
-	hint.text = "Elige con clic o con las teclas 1 / 2 / 3  •  la partida está en pausa"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.72, 0.68, 0.60))
-	col.add_child(hint)
-
-func _card_style(tint: Color, bg_alpha: float, border: int) -> StyleBoxFlat:
+func _style(borde: Color, fondo: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07 + tint.r * 0.05, 0.055 + tint.g * 0.04, 0.08 + tint.b * 0.05, 0.96)
-	sb.border_color = Color(tint.r, tint.g, tint.b, bg_alpha + 0.45)
-	sb.set_border_width_all(border)
-	sb.set_corner_radius_all(7)
-	sb.shadow_color = Color(tint.r, tint.g, tint.b, bg_alpha * 0.5)
-	sb.shadow_size = 8
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
+	sb.bg_color = fondo
+	sb.border_color = borde
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(12)
 	return sb
 
-func open(char_name: String, level: int, stats: Dictionary) -> void:
+func _build() -> void:
+	if _title != null:
+		return
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.015, 0.03, 0.75)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _style(Color(1.0, 0.82, 0.35), Color(0.08, 0.06, 0.10, 0.97)))
+	center.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
+	_title = _label(col, 24, Color(1.0, 0.86, 0.38))
+	_points = _label(col, 16, Color.WHITE)
+	for i in OPTIONS.size():
+		var opt: Dictionary = OPTIONS[i]
+		var caja := PanelContainer.new()
+		caja.add_theme_stylebox_override("panel", _style(Color(opt.color, 0.6), Color(0.11, 0.09, 0.14)))
+		col.add_child(caja)
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 16)
+		caja.add_child(fila)
+		var textos := VBoxContainer.new()
+		textos.custom_minimum_size = Vector2(350, 0)
+		fila.add_child(textos)
+		_label(textos, 19, opt.color, opt.title)
+		_label(textos, 12, Color(0.85, 0.82, 0.78), opt.desc)
+		var valor := _label(fila, 22, Color.WHITE)
+		valor.custom_minimum_size = Vector2(46, 0)
+		valor.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var b := Button.new()
+		b.text = "+  [%d]" % (i + 1)
+		b.custom_minimum_size = Vector2(80, 44)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_choose.bind(opt.id))
+		fila.add_child(b)
+		_rows[opt.id] = {"valor": valor, "boton": b}
+	_label(col, 12, Color(0.72, 0.68, 0.60), "Clic o teclas 1 / 2 / 3  •  T o Esc para cerrar")
+
+func open(char_name: String, level: int, stats: Dictionary, points: int) -> void:
 	_build()
-	_title.text = "¡NIVEL %d ALCANZADO!" % level
-	_subtitle.text = "Elige una estadística para %s" % char_name
-	var dmg := int(stats.get("dmg", 0))
-	var energy := int(stats.get("energy", 0))
-	var res := int(stats.get("res", 0))
-	var cur: Dictionary = _current_labels
-	(cur["dmg"] as Label).text = "Actual: +%d%% de daño" % (dmg * 7)
-	(cur["energy"] as Label).text = "Actual: +%d%% de carga · -%d%% dash" % [energy * 8, mini(40, energy * 4)]
-	(cur["res"] as Label).text = "Actual: +%d de vida · -%d%% de daño recibido" % [res, mini(30, res * 3)]
+	_title.text = "%s  ·  NIVEL %d" % [char_name, level]
+	_points.text = "Puntos disponibles: %d" % points
+	for id in _rows:
+		_rows[id].valor.text = str(int(stats.get(id, 0)))
+		_rows[id].boton.disabled = points <= 0
 	visible = true
-	if _root != null:
-		_root.modulate.a = 0.0
-		var tw := create_tween()
-		tw.tween_property(_root, "modulate:a", 1.0, 0.14)
 
 func close() -> void:
-	visible = false
-	if _root != null:
-		_root.modulate.a = 1.0
+	if visible:
+		visible = false
+		closed.emit()
 
 func _choose(kind: String) -> void:
-	if not visible:
-		return
-	visible = false
-	stat_chosen.emit(kind)
+	if visible and not _rows[kind].boton.disabled:
+		stat_chosen.emit(kind)
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or not (event is InputEventKey):
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var kind := ""
-		match event.keycode:
-			KEY_1, KEY_KP_1: kind = "dmg"
-			KEY_2, KEY_KP_2: kind = "energy"
-			KEY_3, KEY_KP_3: kind = "res"
-		if kind != "":
-			get_viewport().set_input_as_handled()
-			_choose(kind)
+	get_viewport().set_input_as_handled()
+	if not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE or Controls.matches_event("stats", event):
+		close()
+		return
+	match event.keycode:
+		KEY_1, KEY_KP_1: _choose("dmg")
+		KEY_2, KEY_KP_2: _choose("energy")
+		KEY_3, KEY_KP_3: _choose("res")

@@ -399,8 +399,8 @@ func _vestir_onda() -> void:
 	_mis_ondas = _mats_crescent
 	var st := preload("res://scripts/sweep_tier.gd")
 	var nv: int = 1
-	if is_instance_valid(shooter) and shooter.has_method("class_level"):
-		nv = st.Tier.tier(shooter.class_level())
+	if is_instance_valid(shooter) and shooter.has_method("weapon_level"):
+		nv = st.Tier.tier(shooter.weapon_level())
 	if nv == 1 or _mats_crescent.is_empty():
 		return
 	if not _mats_onda.has(nv):

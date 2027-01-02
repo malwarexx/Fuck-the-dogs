@@ -213,7 +213,7 @@ func _ready() -> void:
 			_on_pelu_state_changed(0, Player.PELU_CHARGE_MAX, false, 0.0)
 
 	if controls_label:
-		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | M: Mapa | Esc: Pausa"
+		controls_label.text = "WASD: Mover | Click: Atacar | Espacio: Dash | Click Der/F: Especial | Shift: Bloquear | M: Mapa | T: Estadísticas | Esc: Pausa"
 
 	if is_instance_valid(player):
 		_pending_stat_picks = Progression.pending(player.character_id)
@@ -1389,13 +1389,6 @@ func _process(delta: float) -> void:
 	if not _exp_orbs.is_empty():
 		_process_exp_orbs(delta)
 
-	# Elección de estadística pendiente tras subir de nivel
-	if _pending_stat_picks > 0 and _run_ready and not is_paused and not get_tree().paused \
-			and not is_game_over and not is_victory and not _card_anim_active \
-			and not upgrade_panel.visible and not _is_transitioning_room and not is_boss_wave \
-			and is_instance_valid(player) and not player.is_cinematic_frozen:
-		_show_stat_choice()
-
 	# Optimización: ocultar lo que queda fuera del FOV de la cámara
 	_cull_timer += delta
 	if _cull_timer >= 0.1:
@@ -1467,8 +1460,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Tecla M — ampliar / reducir el minimapa
 		elif event.keycode == KEY_M:
 			_toggle_minimap_big()
+		# Menú de estadísticas
+		elif Controls.matches_event("stats", event) and not event.echo:
+			_open_stats()
 		# Tecla E — interactuar con pedestal cercano
-		elif (event.keycode == KEY_E or Controls.matches_event("interact", event)) and not _card_anim_active and not upgrade_panel.visible:
+		elif (event.keycode == KEY_E or Controls.matches_event("interact", event)) and not _card_anim_active and not upgrade_panel.visible \
+				and not (is_instance_valid(player) and player.is_cinematic_frozen):
 			_try_interact()
 		elif (event.keycode == KEY_BAR or event.unicode == 124) and not is_boss_wave and not upgrade_panel.visible and not has_skipped_to_boss:
 			_skip_to_boss()
@@ -1563,6 +1560,7 @@ func _on_room_cleared_deferred(rem_combat: int) -> void:
 		SoundManager.play_upgrade()
 		_show_banner("¡CUARTO PURGADO! (%d restantes)" % rem_combat, Color(1.0, 0.85, 0.25))
 	_spawn_relic_pedestal(Vector3(0, 0, -2.5))
+	_celebrar_arma()
 
 func _on_upgrade_selected(upgrade_id: String) -> void:
 	if is_instance_valid(player):
@@ -1987,6 +1985,8 @@ func _refresh_progress_hud() -> void:
 	_level_label.text = "Nv %d  XP %d/%d\nDaño %d  ·  Energía %d  ·  Resist. %d" % [
 		lv, int(d["xp"]), Progression.xp_needed(lv),
 		int(d["dmg"]), int(d["energy"]), int(d["res"])]
+	if int(d["pending"]) > 0:
+		_level_label.text += "\n★ %d punto(s) · [%s] para repartir" % [int(d["pending"]), Controls.binding_name("stats")]
 
 func _toggle_minimap_big() -> void:
 	if not is_instance_valid(_minimap):
@@ -2007,29 +2007,48 @@ func _setup_stat_panel() -> void:
 	panel.name = "StatChoicePanel"
 	add_child(panel)
 	panel.stat_chosen.connect(_on_stat_chosen)
+	panel.closed.connect(_on_stats_closed)
 	_stat_panel = panel
 
-func _show_stat_choice() -> void:
-	if _pending_stat_picks <= 0 or not is_instance_valid(player):
-		return
-	if get_tree().paused:
+# Menú de estadísticas: se abre con su tecla cuando tú quieras
+func _open_stats() -> void:
+	if not _run_ready or is_paused or get_tree().paused or _card_anim_active or upgrade_panel.visible \
+			or _is_transitioning_room or not is_instance_valid(player) or player.is_cinematic_frozen:
 		return
 	_setup_stat_panel()
-	var cid: String = player.character_id
-	var cname: String = str(Player.CHARACTERS.get(cid, {}).get("name", cid.to_upper()))
-	var show_level: int = Progression.level_of(cid) - (_pending_stat_picks - 1)
-	_stat_panel.open(cname, show_level, Progression.get_data(cid).duplicate())
+	_fill_stats()
 	get_tree().paused = true
 
+func _fill_stats() -> void:
+	var cid: String = player.character_id
+	var cname: String = str(Player.CHARACTERS.get(cid, {}).get("name", cid.to_upper()))
+	_pending_stat_picks = Progression.pending(cid)
+	_stat_panel.open(cname, Progression.level_of(cid), Progression.get_data(cid).duplicate(), _pending_stat_picks)
+
 func _on_stat_chosen(kind: String) -> void:
-	if is_instance_valid(player):
-		Progression.choose_stat(player.character_id, kind)
-		_pending_stat_picks = Progression.pending(player.character_id)
+	if is_instance_valid(player) and Progression.choose_stat(player.character_id, kind):
 		player.on_stat_chosen(kind)
+		_fill_stats()
 		_refresh_progress_hud()
+
+func _on_stats_closed() -> void:
 	get_tree().paused = false
-	if _pending_stat_picks > 0:
-		call_deferred("_show_stat_choice")
+
+# Animación del arma: solo con la sala limpia y ya recogida la experiencia
+func _celebrar_arma() -> void:
+	var sala := current_coord
+	var espera := 0.0
+	while espera < 0.6 or (not _exp_orbs.is_empty() and espera < 4.0):
+		await get_tree().process_frame
+		if not get_tree().paused:
+			espera += get_process_delta_time()
+	if sala != current_coord or _is_transitioning_room or is_game_over or is_victory \
+			or not is_instance_valid(player) or player.current_hp <= 0 or player.is_cinematic_frozen \
+			or player.class_level() <= player.weapon_level():
+		return
+	var anim = preload("res://scripts/arma_up.gd").new()
+	anim.player = player
+	add_child(anim)
 
 # --- Experiencia: los enemigos sueltan orbes que vuelan hacia el jugador ---
 func _drop_enemy_exp(enemy: Node3D) -> void:

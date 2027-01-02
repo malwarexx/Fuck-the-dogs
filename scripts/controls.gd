@@ -26,6 +26,7 @@ static func get_action_defs() -> Array:
 		{"id": "weapon_2",    "label": "Arma 2",                 "default_type": "key",          "default_value": KEY_2},
 		{"id": "weapon_3",    "label": "Arma 3",                 "default_type": "key",          "default_value": KEY_3},
 		{"id": "weapon_4",    "label": "Arma 4",                 "default_type": "key",          "default_value": KEY_4},
+		{"id": "stats",       "label": "Menú de estadísticas",   "default_type": "key",          "default_value": KEY_T},
 		{"id": "interact",    "label": "Interactuar",            "default_type": "key",          "default_value": KEY_E},
 	]
 

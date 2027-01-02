@@ -592,7 +592,7 @@ func _make_ghosts() -> void:
 		_ghosts.append({"node": holder, "arm": parts["arm"], "mat": mat, "tween": null})
 
 func _ghost(at: Vector3, alpha: float) -> void:
-	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.class_level()) == 0:
+	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.weapon_level()) == 0:
 		return
 	var g: Dictionary = _ghosts[_ghost_next]
 	_ghost_next = (_ghost_next + 1) % _ghosts.size()
@@ -611,7 +611,7 @@ func _ghost(at: Vector3, alpha: float) -> void:
 
 # Estela difuminada a lo largo de la estocada
 func _blur_fx(from: Vector3) -> void:
-	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.class_level()) == 0:
+	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.weapon_level()) == 0:
 		return
 	for i in 2:
 		var holder := _fx("blur")
@@ -686,7 +686,7 @@ func _sweep_arc(tint: Color) -> void:
 	var mat: StandardMaterial3D = holder.get_child(0).material_override
 	mat.albedo_color = tint
 	var st := preload("res://scripts/sweep_tier.gd")
-	var nv: int = st.Tier.tier(player.class_level())
+	var nv: int = st.Tier.tier(player.weapon_level())
 	var q: MeshInstance3D = holder.get_child(0)
 	mat.albedo_texture = _sweep_tex if nv == 1 else st.textura("knight", nv)
 	q.position.z = 3.6 if nv == 1 else 0.0
@@ -707,7 +707,7 @@ func _thrust_fx(from: Vector3) -> void:
 	holder.scale = Vector3(0.3, 1, 1)
 	var mat: StandardMaterial3D = holder.get_child(0).material_override
 	var st := preload("res://scripts/sweep_tier.gd")
-	var nv: int = st.Tier.tier(player.class_level())
+	var nv: int = st.Tier.tier(player.weapon_level())
 	mat.albedo_texture = _pix["thrust"] if nv == 1 else st.textura("estocada", nv)
 	holder.get_child(0).scale.y = 2.4 if nv == 2 else 1.0
 	var tw := holder.create_tween()

@@ -79,7 +79,7 @@ static func impacto(enemigo: Node3D) -> void:
 	if ahora - int(enemigo.get_meta("efecto_ms", 0)) < 180:
 		return
 	enemigo.set_meta("efecto_ms", ahora)
-	lanzar(enemigo.get_tree().current_scene, enemigo.global_position + Vector3(0, 0.8, 0), pl.character_id, pl.class_level(), 1.0)
+	lanzar(enemigo.get_tree().current_scene, enemigo.global_position + Vector3(0, 0.8, 0), pl.character_id, pl.weapon_level(), 1.0)
 
 # tamaño de las balas propias (solo el dibujo, no cambia dónde pegan)
 static func bala(b) -> void:   # sin tipo: la bala puede morir antes de esta llamada diferida
@@ -89,7 +89,7 @@ static func bala(b) -> void:   # sin tipo: la bala puede morir antes de esta lla
 	if not is_instance_valid(pl) or pl.character_id == "pelu" \
 			or b.projectile_type == "crescent_wave":   # la media luna ya trae su dibujo por nivel
 		return
-	var k: float = [0.55, 1.0, 1.7][Tier.tier(pl.class_level())]
+	var k: float = [0.55, 1.0, 1.7][Tier.tier(pl.weapon_level())]
 	for h in b.get_children():
 		if h is Node3D and not h is CollisionShape3D:
 			h.scale *= k

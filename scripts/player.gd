@@ -840,6 +840,17 @@ func _apply_progression_stats() -> void:
 func class_level() -> int:
 	return Progression.level_of(character_id)
 
+# Nivel que se VE en el arma: sube con la animación al limpiar una sala
+var arma_nivel: int = 1
+
+func weapon_level() -> int:
+	return arma_nivel
+
+func subir_arma() -> void:
+	arma_nivel = class_level()
+	if _armas != null:
+		_armas.rehacer()
+
 func class_tier() -> String:
 	return CatCreator.tier_name(character_id, class_level())
 
@@ -895,6 +906,7 @@ func _ready() -> void:
 	hp_changed.emit(current_hp, max_hp)
 	hp_precise_changed.emit(hp_exact, max_hp)
 
+	arma_nivel = class_level()
 	_cat_rig = preload("res://scripts/gato_base.gd").construir(character_id)
 	visuals = _cat_rig["root"]
 	add_child(visuals)
@@ -2171,7 +2183,7 @@ func _start_dash() -> void:
 			var b = bullet_scene.instantiate() as Bullet
 			parent.add_child(b)
 			b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
-			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(max(1, bullet_damage)), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult * ([0.6, 1.0, 1.9][preload("res://scripts/armas_tier.gd").tier(class_level())] if character_id == "pelu" else 1.0), false)
+			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(max(1, bullet_damage)), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult * ([0.6, 1.0, 1.9][preload("res://scripts/armas_tier.gd").tier(weapon_level())] if character_id == "pelu" else 1.0), false)
 
 func _ghost_style() -> Dictionary:
 	if _ghost_style_cache.has(character_id):
@@ -2747,7 +2759,7 @@ func _spawn_slash_visual(parent: Node3D, origin: Vector3, aim: Vector3) -> void:
 		_negro_claw_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	_negro_claw_mi.visible = true
 	var st := preload("res://scripts/sweep_tier.gd")
-	var nv: int = st.Tier.tier(class_level())
+	var nv: int = st.Tier.tier(weapon_level())
 	var alcance: float = NEGRO_SLASH_RANGE + negro_slash_range_bonus
 	_negro_claw_mat.albedo_texture = _negro_claw_tex if nv == 1 else st.textura("garra", nv)
 	if nv == 1:
@@ -3106,7 +3118,7 @@ func _dia_swing_sword() -> void:
 	if is_instance_valid(_dia_sweep_mi):
 		_dia_sweep_mi.scale = Vector3.ONE * ((DIA_SLASH_RANGE + _dia_sweep_bonus) * 0.93 / 0.49)
 		var st := preload("res://scripts/sweep_tier.gd")
-		var nv: int = st.Tier.tier(class_level())
+		var nv: int = st.Tier.tier(weapon_level())
 		_dia_sweep_mat.albedo_texture = _dia_sweep_tex if nv == 1 else st.textura("dia", nv)
 		if nv == 2:
 			st.imponente(_dia_fx_parent(), global_position + Vector3(0, DIA_SWEEP_HEIGHT, 0), _dia_swing_yaw, "dia", DIA_SLASH_RANGE + _dia_sweep_bonus)
