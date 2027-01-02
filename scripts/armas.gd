@@ -1,4 +1,5 @@
 extends Node
+const Tier = preload("res://scripts/armas_tier.gd")
 # R guarda o saca el arma. Cada gatito tiene su propia animación; se aparece sin arma.
 var player: Node3D = null
 var fuera := false    # ¿la quiere afuera?
@@ -29,8 +30,12 @@ func _process(delta: float) -> void:
 	var ver := t > 0.01
 	var falta := 1.0 - t
 	var rebote := t + sin(t * PI) * 0.25   # se pasa un poco y vuelve
-	# nivel 1: arma chiquita y chafa; tamaño completo al nivel 8
-	rebote *= clampf(0.62 + 0.055 * float(player.class_level() - 1), 0.62, 1.0)
+	var nv := Tier.tier(player.class_level())
+	var aura: Node = player._cat_rig["body"].get_node_or_null("Poder")
+	if aura != null:
+		aura.rotation.y += delta * 2.5
+	elif ver:
+		Tier.poder(player._cat_rig["body"], nv)
 	match player.character_id:
 		"cat":   # la guitarra sale de la espalda dando una vuelta
 			player.weapon_pivot.visible = ver
@@ -40,10 +45,19 @@ func _process(delta: float) -> void:
 				w.position = Vector3(0.38, 0.0, 0.0).lerp(Vector3(0.0, 0.35, -0.35), falta)
 				w.rotation.z = falta * TAU
 				w.scale = Vector3.ONE * maxf(0.01, rebote)
+				Tier.guitarra(w, nv)
 		"negro":   # las garras salen de golpe
 			for c in player.visuals.find_children("Claws*", "MeshInstance3D", true, false):
-				c.visible = ver
-				c.scale = Vector3(1.0, maxf(0.01, rebote + sin(t * PI) * 0.6), 1.0)
+				# chafa: un clavo oxidado; imponente: cuchillas largas de luz
+				c.visible = ver and (nv > 0 or str(c.name).begins_with("Claws1"))
+				c.scale = Vector3(1.0, maxf(0.01, rebote + sin(t * PI) * 0.6) * [0.5, 1.0, 2.6][nv], 1.0)
+				if nv != 1 and not c.has_meta("tier"):
+					c.set_meta("tier", true)
+					var m := StandardMaterial3D.new()
+					m.albedo_color = Color(0.45, 0.28, 0.16) if nv == 0 else Color(0.5, 1.0, 1.0)
+					if nv == 2:
+						m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					c.material_override = m
 		"diamond":   # la espada se forja de abajo hacia arriba, girando
 			var s: Node3D = player._dia_sword_node
 			if is_instance_valid(s):
@@ -56,6 +70,7 @@ func _process(delta: float) -> void:
 			if rig_m.has("book"):
 				var b: Node3D = rig_m["book"]
 				b.visible = ver
+				Tier.libro(rig_m, nv)
 				b.scale = Vector3.ONE * maxf(0.01, minf(1.0, t * 2.0))
 				if t < 1.0:
 					var cierre := clampf(2.0 - t * 2.0, 0.0, 1.0) * 1.4
@@ -66,7 +81,8 @@ func _process(delta: float) -> void:
 			if k != null and is_instance_valid(k._root_node):
 				var r: Node3D = k._root_node
 				r.visible = ver
-				r.scale = Vector3(maxf(0.01, t), maxf(0.01, rebote), maxf(0.01, t))
+				r.scale = Vector3(maxf(0.01, t), maxf(0.01, rebote), maxf(0.01, t)) * [0.8, 1.0, 1.22][nv]
+				Tier.caballero(k, nv)
 				k._body.position.y = -falta * 1.6
 				if t < 1.0:
 					k._body.rotation.y = falta * TAU

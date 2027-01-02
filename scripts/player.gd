@@ -2171,7 +2171,7 @@ func _start_dash() -> void:
 			var b = bullet_scene.instantiate() as Bullet
 			parent.add_child(b)
 			b.global_position = Vector3(global_position.x, Bullet.BULLET_Y, global_position.z)
-			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(max(1, bullet_damage)), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult, false)
+			b.setup(Vector3(cos(ang), 0, sin(ang)), false, 15.0, class_dmg(max(1, bullet_damage)), "hairball" if character_id == "pelu" else "note", homing_bonus, pierce_bonus, bullet_size_mult * ([0.6, 1.0, 1.9][preload("res://scripts/armas_tier.gd").tier(class_level())] if character_id == "pelu" else 1.0), false)
 
 func _ghost_style() -> Dictionary:
 	if _ghost_style_cache.has(character_id):
