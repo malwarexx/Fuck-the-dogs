@@ -28,12 +28,12 @@ static func _finish_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	var color := material.albedo_color
 	var luminance := color.r * 0.299 + color.g * 0.587 + color.b * 0.114
 	var neutral := Color(luminance, luminance, luminance, color.a)
-	var desaturated := color.lerp(neutral, 0.12)
+	var desaturated := color.lerp(neutral, 0.20)
 
 	material.albedo_color = Color(
-		desaturated.r * 0.88,
-		desaturated.g * 0.88,
-		desaturated.b * 0.88,
+		desaturated.r * 0.74,
+		desaturated.g * 0.74,
+		desaturated.b * 0.74,
 		color.a
 	)
 	material.roughness = maxf(material.roughness, 0.82)
