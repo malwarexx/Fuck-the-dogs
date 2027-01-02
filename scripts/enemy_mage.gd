@@ -6,7 +6,7 @@ class_name EnemyMage
 # ==============================================================================
 
 @export var speed: float = 2.8
-@export var bullet_scene: PackedScene = preload("res://scenes/bullet.tscn")
+@onready var bullet_scene: PackedScene = load("res://scenes/bullet.tscn")   # load, no preload: evita el ciclo que la dejaba vacía
 var _cast_timer: float = 1.9
 var _bullets_node: Node3D = null
 var _staff_node: Node3D = null

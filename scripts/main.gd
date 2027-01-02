@@ -130,7 +130,6 @@ const OBS_BOX_HEAL: int         = 1
 const OBS_BOX_HEAL_CHANCE: float = 0.40  # 40% de soltar comida
 
 func _ready() -> void:
-	add_child(preload("res://scripts/perf.gd").new())   # VSync, 60 FPS, F3 ligero, F4 contador
 	# Inicializar Controls si no fue creado en el menú
 	if not Controls._instance:
 		var c = Controls.new()
@@ -138,6 +137,7 @@ func _ready() -> void:
 
 	game_over_panel.visible = false
 	pause_panel.visible = false
+	_boton_opciones()
 	victory_panel.visible = false
 	upgrade_panel.visible = false
 	boss_hp_container.visible = false
@@ -682,7 +682,7 @@ func bomb_explode(pos: Vector3) -> void:
 	_open_secret(pos)
 
 func _open_secret(pos: Vector3) -> void:
-	var walls := {"N": Vector3(0, 0, -Arena.HALF_Z), "W": Vector3(-Arena.HALF_X, 0, 0), "E": Vector3(Arena.HALF_X, 0, 0)}
+	var walls := {"N": Vector3(0, 0, -Arena.active_half_z), "W": Vector3(-Arena.active_half_x, 0, 0), "E": Vector3(Arena.active_half_x, 0, 0)}
 	for dir in walls:
 		var c: Vector2i = current_coord + DIR_VEC[dir]
 		if not rooms.has(c) or not rooms[c].get("hidden", false) or rooms[c]["parent"] != current_coord: continue
@@ -736,6 +736,13 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	# La catedral del Limbo solo se renderiza en la sala del jefe
 	if room["type"] != "boss":
 		arena.exit_limbo_mode()
+	var zona := _zona_de(coord, room)
+	if zona == "outskirts":
+		arena.set_zone(zona, 46.0, 32.0)
+	elif zona == "town":
+		arena.set_zone(zona, 38.0, 26.0)
+	else:
+		arena.set_zone(zona)
 	arena.set_room_layout(layout)
 	if room["type"] != "boss":
 		var theme := posmod(coord.x * 2 + coord.y * 3 + _deco_seed, RoomDeco.THEMES)
@@ -745,10 +752,10 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	if is_instance_valid(player):
 		var sp = Vector3.ZERO
 		match from_dir:
-			"N": sp = Vector3(0, 0, -(Arena.HALF_Z - 2.6))
-			"S": sp = Vector3(0, 0, (Arena.HALF_Z - 2.6))
-			"W": sp = Vector3(-(Arena.HALF_X - 2.6), 0, 0)
-			"E": sp = Vector3((Arena.HALF_X - 2.6), 0, 0)
+			"N": sp = Vector3(0, 0, -(Arena.active_half_z - 2.6))
+			"S": sp = Vector3(0, 0, (Arena.active_half_z - 2.6))
+			"W": sp = Vector3(-(Arena.active_half_x - 2.6), 0, 0)
+			"E": sp = Vector3((Arena.active_half_x - 2.6), 0, 0)
 		player.global_position = sp
 		if is_instance_valid(player.camera):
 			player.snap_camera()
@@ -761,6 +768,8 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 	var boss_locked = _get_remaining_combat_rooms() > 0
 
 	var rtype_str := str(room["type"])
+	if zona != "dungeon":
+		rtype_str = zona
 	RoomAmbience.build(_room_props, arena, coord, rtype_str)
 	var cave_script = preload("res://scripts/cave_decor.gd")
 	cave_script.build(_room_props, arena, coord, rtype_str)
@@ -770,6 +779,7 @@ func _enter_room(coord: Vector2i, from_dir: String) -> void:
 		_room_props.add_child(sky)
 	_spawn_room_obstacles(room)
 	_spawn_jars(room)
+	_juntar_obstaculos()
 
 	match room["type"]:
 		"secret":
@@ -1410,10 +1420,10 @@ func _process(delta: float) -> void:
 					if conns_chk[d_chk] == "boss":
 						var near_boss_door = false
 						match d_chk:
-							"N": near_boss_door = absf(player.global_position.x) < 2.4 and player.global_position.z < -(Arena.HALF_Z - 2.0)
-							"S": near_boss_door = absf(player.global_position.x) < 2.4 and player.global_position.z > (Arena.HALF_Z - 2.0)
-							"W": near_boss_door = absf(player.global_position.z) < 2.4 and player.global_position.x < -(Arena.HALF_X - 2.0)
-							"E": near_boss_door = absf(player.global_position.z) < 2.4 and player.global_position.x > (Arena.HALF_X - 2.0)
+							"N": near_boss_door = absf(player.global_position.x) < 2.4 and player.global_position.z < -(Arena.active_half_z - 2.0)
+							"S": near_boss_door = absf(player.global_position.x) < 2.4 and player.global_position.z > (Arena.active_half_z - 2.0)
+							"W": near_boss_door = absf(player.global_position.z) < 2.4 and player.global_position.x < -(Arena.active_half_x - 2.0)
+							"E": near_boss_door = absf(player.global_position.z) < 2.4 and player.global_position.x > (Arena.active_half_x - 2.0)
 						if near_boss_door:
 							_boss_door_warn_cd = 2.0
 							_show_banner("¡SANTUARIO SELLADO!\nDerrota a los %d cuartos de combate restantes" % rem_c, Color(1.0, 0.35, 0.42))
@@ -2327,8 +2337,8 @@ class DungeonMinimap extends Control:
 		var half_w: float = maxf(half.x, 3.0)
 		var half_h: float = maxf(half.y, 3.0)
 		var to_screen := func(wx: float, wz: float) -> Vector2:
-			var sx: float = (wx * cos_y - wz * sin_y) * (half_w / Arena.HALF_X)
-			var sy: float = (wx * sin_y + wz * cos_y) * (half_h / Arena.HALF_Z)
+			var sx: float = (wx * cos_y - wz * sin_y) * (half_w / Arena.active_half_x)
+			var sy: float = (wx * sin_y + wz * cos_y) * (half_h / Arena.active_half_z)
 			return center + Vector2(sx, sy)
 		# Enemigos
 		for e in get_tree().get_nodes_in_group("enemies"):
@@ -2717,3 +2727,29 @@ func _do_iris_close_then(callback: Callable) -> void:
 	tw.tween_method(func(r: float): _iris_overlay.set_radius(r),
 		0.80, 0.0, 0.40).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_callback(callback)
+
+# Botón OPCIONES en la pausa, justo debajo de "continuar"
+func _boton_opciones() -> void:
+	var b := btn_resume.duplicate(0) as Button
+	b.name = "BtnOpciones"
+	b.text = "OPCIONES"
+	b.pressed.connect(Ajustes.alternar)
+	btn_resume.add_sibling(b)
+
+# Cada caja, TNT, jarrón o pincho queda con una malla por material (antes: una por tabla)
+func _juntar_obstaculos() -> void:
+	var perf = preload("res://scripts/perf.gd")
+	for node in _obstacle_nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			perf.merge(node, [node.get_meta("danger")] if node.has_meta("danger") else [])
+
+# Apareces a las afueras; las salas pegadas al inicio son el pueblo subterráneo
+func _zona_de(coord: Vector2i, room: Dictionary) -> String:
+	if room["type"] in ["boss", "secret"]:
+		return "dungeon"
+	if room["type"] == "start":
+		return "outskirts"
+	for c in rooms:
+		if rooms[c]["type"] == "start" and absi(c.x - coord.x) + absi(c.y - coord.y) == 1:
+			return "town"
+	return "dungeon"

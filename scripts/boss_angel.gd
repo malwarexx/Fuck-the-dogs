@@ -10,7 +10,7 @@ signal hp_changed(current_hp: int, max_hp: int, phase: int)
 signal phase_transition_started(next_phase: int)
 signal boss_defeat_started(boss_instance: Node3D)
 
-@export var bullet_scene: PackedScene = preload("res://scenes/bullet.tscn")
+@onready var bullet_scene: PackedScene = load("res://scenes/bullet.tscn")   # load, no preload: evita el ciclo que la dejaba vacía
 const HolyTelegraphClass = preload("res://scripts/holy_telegraph.gd")
 
 const PHASE_HPS: Array[int] = [120, 160, 220]

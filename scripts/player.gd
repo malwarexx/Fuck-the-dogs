@@ -786,7 +786,7 @@ var _cape_zv: Array[float] = [0.0, 0.0, 0.0]
 var _wind_t: float = 0.0
 var _prev_yaw: float = 0.0
 
-const DEFAULT_BULLET_SCENE: PackedScene = preload("res://scenes/bullet.tscn")
+@onready var DEFAULT_BULLET_SCENE: PackedScene = load("res://scenes/bullet.tscn")
 @export var bullet_scene: PackedScene = DEFAULT_BULLET_SCENE
 @onready var shoot_timer: Timer = $ShootTimer
 @onready var camera: Camera3D = $Camera3D
@@ -895,7 +895,7 @@ func _ready() -> void:
 	hp_changed.emit(current_hp, max_hp)
 	hp_precise_changed.emit(hp_exact, max_hp)
 
-	_cat_rig = MeshFactory3D.build_cat_rig(race_id, character_id, creator_cfg)
+	_cat_rig = preload("res://scripts/gato_base.gd").construir(character_id)
 	visuals = _cat_rig["root"]
 	add_child(visuals)
 	_cape_segs = [_cat_rig["cape"], _cat_rig["cape_s2"], _cat_rig["cape_s3"]]

@@ -174,6 +174,10 @@ func _ready() -> void:
 		var c = Controls.new()
 		add_child(c)
 	_build_3d_backdrop()
+	var gato = preload("res://scripts/gato_base.gd")
+	if gato.cargar():
+		CatCreator.set_class_id(gato.datos["clase"])
+		Player.selected_character = gato.datos["clase"]
 	_build_ui()
 	_build_cartel_viewport()   # pre-crear invisible para evitar lag al aparecer
 	_ui_ready = true
@@ -279,6 +283,8 @@ func _apply_cam_x(x: float) -> void:
 # --- Llamadas del harness / botones ---
 
 func _open_characters() -> void:
+	add_child(preload("res://scripts/creador_rpg.gd").new())
+	return
 	if _controls_modal_open or _view == View.CHARS or _playing or _creator_open:
 		return
 	SoundManager.play_hit()
@@ -378,20 +384,15 @@ func _rebuild_char_preview(pop: bool) -> void:
 	var cc_race: String = str(cc_cfg.get("race", "cat"))
 	if not CatCreator.RAZAS.has(cc_race):
 		cc_race = "cat"
-	_cat_rig = MeshFactory3D.build_cat_rig(cc_race, _selected_char, cc_cfg)
+	var gato = preload("res://scripts/gato_base.gd")
+	var hay_gato: bool = gato.cargar()
+	_cat_rig = gato.construir(_selected_char)
+	_cat_rig["root"].visible = hay_gato   # sin personaje creado no sale nadie
+	for garra in _cat_rig["root"].find_children("Claws*", "MeshInstance3D", true, false):
+		garra.visible = false
+	if _cat_rig.has("book"):
+		_cat_rig["book"].visible = false
 	_char_preview.add_child(_cat_rig["root"])
-	if _selected_char == "catknight":
-		var stand: Node3D = load("res://scripts/catknight.gd").build_stand()["root"]
-		stand.position = Vector3(-0.75, -0.25, -0.45)
-		stand.scale = Vector3.ONE * 0.82
-		_char_preview.add_child(stand)
-	if _selected_char == "cat":
-		var g_rig = MeshFactory3D.build_guitar_rig()
-		var g_node: Node3D = g_rig["root"]
-		g_node.position = Vector3(0.32, 0.78, 0.14)
-		g_node.rotation_degrees = Vector3(12, -135, -18)
-		_char_preview.add_child(g_node)
-
 	if _cat_rig.has("tail") and is_instance_valid(_cat_rig["tail"]):
 		_cat_rig["tail"].rotation.x = 0.0
 	_cat_rig["body"].position.y = 0.68
@@ -492,7 +493,7 @@ func _activate_home(i: int) -> void:
 		return
 	match i:
 		0: _on_play_pressed()
-		1: _open_characters()
+		1: add_child(preload("res://scripts/creador_rpg.gd").new())
 		2: _open_controls()
 		3: Ajustes.alternar()
 		4: _on_quit_pressed()
@@ -546,6 +547,12 @@ func _on_button_hover() -> void:
 func _on_play_pressed() -> void:
 	if _playing or _controls_modal_open:
 		return
+	var gato = preload("res://scripts/gato_base.gd")
+	if not gato.cargar():   # primero hay que crear un personaje
+		add_child(preload("res://scripts/creador_rpg.gd").new())
+		return
+	Player.selected_character = gato.datos["clase"]
+	CatCreator.set_class_id(gato.datos["clase"])
 	_playing = true
 	SoundManager.play_laser()
 	var overlay = preload("res://scripts/loading_overlay.gd").new()
@@ -803,13 +810,13 @@ func _build_home_section() -> void:
 
 
 
-	var sub := _make_label("Elige a tu gato y desata el caos.", Vector2(56, 300), Vector2(440, 24), 14, Color(0.82, 0.76, 0.70), Color(0.04, 0.03, 0.06, 0.9), 4)
+	var sub := _make_label("", Vector2(56, 300), Vector2(440, 24), 14, Color(0.82, 0.76, 0.70), Color(0.04, 0.03, 0.06, 0.9), 4)
 	sec.add_child(sub)
 
 	# Botones del menú
 	var defs := [
 		["JUGAR", "ENTER", "play", true],
-		["PERSONAJES", "4 GATILLOOS", "chars", false],
+		["CREAR PERSONAJE", "", "chars", false],
 		["CONTROLES", "TECLAS", "controls", false],
 		["OPCIONES", "O", "controls", false],
 		["SALIR", "ESC", "quit", false],
@@ -837,6 +844,7 @@ func _build_home_section() -> void:
 	_home_chip.pressed.connect(_open_characters)
 	_home_chip.mouse_entered.connect(_on_button_hover)
 	sec.add_child(_home_chip)
+	_home_chip.visible = false   # sin fichas ni descripciones
 
 	_home_footer = _DrawNode.new()
 	_home_footer.position = Vector2.ZERO

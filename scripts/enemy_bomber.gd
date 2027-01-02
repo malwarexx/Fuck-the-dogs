@@ -6,7 +6,7 @@ class_name EnemyBomber
 # ==============================================================================
 
 @export var speed: float = 6.2
-@export var bullet_scene: PackedScene = preload("res://scenes/bullet.tscn")
+@onready var bullet_scene: PackedScene = load("res://scenes/bullet.tscn")   # load, no preload: evita el ciclo que la dejaba vacía
 var _fusing: bool = false
 var _fuse_timer: float = 0.65
 var _ring: MeshInstance3D = null

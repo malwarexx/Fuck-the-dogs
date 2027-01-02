@@ -21,16 +21,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			sacar()
 
 func _process(delta: float) -> void:
-	if player.is_cinematic_frozen:
-		fuera = false
-		t = 0.0
-	else:
+	# el arma se queda como la dejaste, también al cambiar de cuarto
+	if not player.is_cinematic_frozen:
 		if Controls.is_shoot():   # atacar la saca sola
 			sacar()
 		t = move_toward(t, 1.0 if fuera else 0.0, delta * 2.8)
 	var ver := t > 0.01
 	var falta := 1.0 - t
 	var rebote := t + sin(t * PI) * 0.25   # se pasa un poco y vuelve
+	# nivel 1: arma chiquita y chafa; tamaño completo al nivel 8
+	rebote *= clampf(0.62 + 0.055 * float(player.class_level() - 1), 0.62, 1.0)
 	match player.character_id:
 		"cat":   # la guitarra sale de la espalda dando una vuelta
 			player.weapon_pivot.visible = ver

@@ -2,7 +2,7 @@ extends DogBase
 class_name EnemyArcher
 
 @export var speed: float = 4.0
-@export var bullet_scene: PackedScene = preload("res://scenes/bullet.tscn")
+@onready var bullet_scene: PackedScene = load("res://scenes/bullet.tscn")   # load, no preload: evita el ciclo que la dejaba vacía
 
 var is_aiming: bool = false
 var aim_timer: float = 0.0
