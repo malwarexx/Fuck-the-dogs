@@ -2,6 +2,7 @@ extends CharacterBody3D
 class_name Player
 
 const DiaFx = preload("res://scripts/dia_fx.gd")
+const PS2CharacterFinish = preload("res://scripts/ps2_character_finish.gd")
 const DIA_SWORD_SCENE: PackedScene = preload("res://scenes/diamond_sword.tscn")
 const DIA_SHIELD_SCENE: PackedScene = preload("res://scenes/diamond_shield.tscn")
 
@@ -910,6 +911,7 @@ func _ready() -> void:
 	_cat_rig = preload("res://scripts/gato_base.gd").construir(character_id)
 	visuals = _cat_rig["root"]
 	add_child(visuals)
+	PS2CharacterFinish.apply_to_character(visuals, character_id)
 	_cape_segs = [_cat_rig["cape"], _cat_rig["cape_s2"], _cat_rig["cape_s3"]]
 	# Cachear todos los MeshInstance3D para el efecto de invulnerabilidad
 	for child in visuals.find_children("*", "MeshInstance3D", true, false):
