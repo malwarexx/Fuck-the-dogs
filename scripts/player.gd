@@ -2746,6 +2746,18 @@ func _spawn_slash_visual(parent: Node3D, origin: Vector3, aim: Vector3) -> void:
 		_negro_claw_mat.uv1_offset = Vector3.ZERO
 		_negro_claw_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	_negro_claw_mi.visible = true
+	var st := preload("res://scripts/sweep_tier.gd")
+	var nv: int = st.Tier.tier(class_level())
+	var alcance: float = NEGRO_SLASH_RANGE + negro_slash_range_bonus
+	_negro_claw_mat.albedo_texture = _negro_claw_tex if nv == 1 else st.textura("garra", nv)
+	if nv == 1:
+		_negro_claw_mi.position.z = NEGRO_CLAW_FORWARD
+		_negro_claw_mi.scale = Vector3(NEGRO_CLAW_SCALE, NEGRO_CLAW_SCALE * float(NEGRO_CLAW_CELL_H) / float(NEGRO_CLAW_CELL_W), 1.0)
+	else:   # estos van centrados en el gatito
+		_negro_claw_mi.position.z = 0.0
+		_negro_claw_mi.scale = Vector3.ONE * (alcance / 0.49)
+	if nv == 2:
+		st.imponente(want_parent, _negro_claw_root.global_position, atan2(aim.x, aim.z), "garra", alcance)
 
 func _negro_update_claw_sweep(delta: float) -> void:
 	if not _negro_claw_active:
@@ -3093,6 +3105,11 @@ func _dia_swing_sword() -> void:
 	_dia_start_sweep(_dia_swing_yaw)
 	if is_instance_valid(_dia_sweep_mi):
 		_dia_sweep_mi.scale = Vector3.ONE * ((DIA_SLASH_RANGE + _dia_sweep_bonus) * 0.93 / 0.49)
+		var st := preload("res://scripts/sweep_tier.gd")
+		var nv: int = st.Tier.tier(class_level())
+		_dia_sweep_mat.albedo_texture = _dia_sweep_tex if nv == 1 else st.textura("dia", nv)
+		if nv == 2:
+			st.imponente(_dia_fx_parent(), global_position + Vector3(0, DIA_SWEEP_HEIGHT, 0), _dia_swing_yaw, "dia", DIA_SLASH_RANGE + _dia_sweep_bonus)
 	get_tree().call_group("box_manager", "hit_boxes", global_position, aim, DIA_SLASH_RANGE + _dia_sweep_bonus, DIA_SLASH_MIN_DOT)
 
 	# Aplicar daÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±o y retroceso a enemigos en rango

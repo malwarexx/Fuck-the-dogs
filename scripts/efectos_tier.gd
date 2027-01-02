@@ -84,7 +84,8 @@ static func impacto(enemigo: Node3D) -> void:
 # tamaño de las balas propias (solo el dibujo, no cambia dónde pegan)
 static func bala(b: Node3D) -> void:
 	var pl = Main.player_ref
-	if not is_instance_valid(pl) or pl.character_id == "pelu":
+	if not is_instance_valid(pl) or pl.character_id == "pelu" \
+			or b.projectile_type == "crescent_wave":   # la media luna ya trae su dibujo por nivel
 		return
 	var k: float = [0.55, 1.0, 1.7][Tier.tier(pl.class_level())]
 	for h in b.get_children():

@@ -576,6 +576,8 @@ func _make_ghosts() -> void:
 		_ghosts.append({"node": holder, "arm": parts["arm"], "mat": mat, "tween": null})
 
 func _ghost(at: Vector3, alpha: float) -> void:
+	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.class_level()) == 0:
+		return
 	var g: Dictionary = _ghosts[_ghost_next]
 	_ghost_next = (_ghost_next + 1) % _ghosts.size()
 	if g.tween != null:
@@ -593,6 +595,8 @@ func _ghost(at: Vector3, alpha: float) -> void:
 
 # Estela difuminada a lo largo de la estocada
 func _blur_fx(from: Vector3) -> void:
+	if preload("res://scripts/sweep_tier.gd").Tier.tier(player.class_level()) == 0:
+		return
 	for i in 2:
 		var holder := _fx("blur")
 		var side := Vector3(_aim.z, 0, -_aim.x) * randf_range(-0.25, 0.25)
@@ -665,6 +669,16 @@ func _sweep_arc(tint: Color) -> void:
 	holder.rotation.y = atan2(_aim.x, _aim.z)
 	var mat: StandardMaterial3D = holder.get_child(0).material_override
 	mat.albedo_color = tint
+	var st := preload("res://scripts/sweep_tier.gd")
+	var nv: int = st.Tier.tier(player.class_level())
+	var q: MeshInstance3D = holder.get_child(0)
+	mat.albedo_texture = _sweep_tex if nv == 1 else st.textura("knight", nv)
+	q.position.z = 3.6 if nv == 1 else 0.0
+	q.scale = Vector3.ONE if nv == 1 else Vector3.ONE * (5.4 / 0.49 / 10.0)
+	if nv != 1:
+		mat.albedo_color = Color.WHITE
+	if nv == 2:
+		st.imponente(get_parent(), holder.global_position, holder.rotation.y, "knight", 5.4)
 	var tw := holder.create_tween()
 	tw.tween_method(func(t: float): mat.uv1_offset.x = mini(int(t), 7) / 8.0, 0.0, 8.0, 0.32)
 	_end(holder, tw)
@@ -676,6 +690,10 @@ func _thrust_fx(from: Vector3) -> void:
 	holder.rotation.y = atan2(_aim.x, _aim.z) - PI / 2.0   # el +X del dibujo apunta al frente
 	holder.scale = Vector3(0.3, 1, 1)
 	var mat: StandardMaterial3D = holder.get_child(0).material_override
+	var st := preload("res://scripts/sweep_tier.gd")
+	var nv: int = st.Tier.tier(player.class_level())
+	mat.albedo_texture = _pix["thrust"] if nv == 1 else st.textura("estocada", nv)
+	holder.get_child(0).scale.y = 2.4 if nv == 2 else 1.0
 	var tw := holder.create_tween()
 	tw.tween_property(holder, "scale", Vector3.ONE, 0.06)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.12)

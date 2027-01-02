@@ -273,6 +273,8 @@ static var _shape_hairball: SphereShape3D
 static var _shape_shockwave: SphereShape3D
 static var _mesh_crescent: Mesh
 static var _mats_crescent: Array = []
+static var _mats_onda: Dictionary = {}   # nivel -> materiales
+var _mis_ondas: Array = []
 static var _shape_crescent: SphereShape3D
 
 static func _ensure_cache() -> void:
@@ -392,6 +394,30 @@ static func _build_crescent_assets() -> void:
 		m.uv1_offset      = Vector3(float(f) / float(WAVE_FRAMES), 0.0, 0.0)
 		_mats_crescent.append(m)
 
+# La media luna cambia de dibujo según el nivel (solo se ve distinta, pega igual)
+func _vestir_onda() -> void:
+	_mis_ondas = _mats_crescent
+	var st := preload("res://scripts/sweep_tier.gd")
+	var nv: int = 1
+	if is_instance_valid(shooter) and shooter.has_method("class_level"):
+		nv = st.Tier.tier(shooter.class_level())
+	if nv == 1 or _mats_crescent.is_empty():
+		return
+	if not _mats_onda.has(nv):
+		var lista: Array = []
+		for m in _mats_crescent:
+			var copia: StandardMaterial3D = m.duplicate()
+			copia.albedo_texture = st.textura("onda", nv)
+			if nv == 2:
+				copia.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			lista.append(copia)
+		_mats_onda[nv] = lista
+	_mis_ondas = _mats_onda[nv]
+	mesh_node.material_override = _mis_ondas[0]
+	var lado: float = WAVE_WIDTH * (1.35 if nv == 2 else 0.8)
+	mesh_node.scale = Vector3(lado, lado, 1.0)
+	mesh_node.position = Vector3(0.0, 0.0, lado * 0.3)
+
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
@@ -480,6 +506,7 @@ func setup(p_direction_xz: Vector3, p_is_enemy: bool, p_speed: float = 14.0, p_d
 				mesh_node.position = Vector3.ZERO
 				mesh_node.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 				mesh_node.scale = Vector3(WAVE_WIDTH, WAVE_DEPTH, 1.0)
+				_vestir_onda()
 				_wave_anim_t = 0.0
 				_wave_frame = 0
 				if col_shape: col_shape.shape = _shape_crescent
@@ -542,7 +569,7 @@ func _physics_process(delta: float) -> void:
 		var wf: int = int(_wave_anim_t * WAVE_ANIM_FPS) % WAVE_FRAMES
 		if wf != _wave_frame:
 			_wave_frame = wf
-			mesh_node.material_override = _mats_crescent[wf]
+			mesh_node.material_override = _mis_ondas[wf]
 
 	if is_enemy:
 		if projectile_type == "arrow" and bounce_count < MAX_BOUNCES:
