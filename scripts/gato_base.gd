@@ -13,9 +13,11 @@ const RAZAS := [["Gris", Color(0.42, 0.40, 0.52), Color(0.72, 0.70, 0.80), Color
 const OJOS := [["Amarillos", Color(1, 0.85, 0.2)], ["Verdes", Color(0.3, 1, 0.4)], ["Azules", Color(0.25, 0.65, 1)], ["Rojos", Color(1, 0.2, 0.2)], ["Rosas", Color(1, 0.35, 0.8)]]
 const PELO := [["De su raza", Color.BLACK], ["Naranja", Color(0.95, 0.52, 0.15)], ["Blanco", Color(0.95, 0.95, 1.0)], ["Rosa", Color(1.0, 0.55, 0.75)], ["Azul", Color(0.25, 0.45, 0.95)], ["Violeta", Color(0.55, 0.30, 0.80)], ["Lima", Color(0.55, 0.90, 0.30)]]
 const OREJAS := ["Puntiagudas", "Enormes", "Redondas", "Caídas"]
-const ROPA := ["Nada", "Bufanda", "Sombrero", "Capa", "Armadura"]
+const CABEZA := ["Nada", "Sombrero", "Corona", "Lentes", "Moño", "Casco", "Flor"]
+const ESPALDA := ["Nada", "Capa", "Mochila", "Alitas", "Carcaj", "Caparazón"]
+const CINTURA := ["Nada", "Cinturón", "Bolsita", "Faja", "Falda", "Pergaminos"]
 
-static var datos := {"raza": 0, "clase": "cat", "ojos": 0, "pelo": 0, "orejas": 0, "ropa": 0}
+static var datos := {"raza": 0, "clase": "cat", "ojos": 0, "pelo": 0, "orejas": 0, "cabeza": 0, "espalda": 0, "cintura": 0}
 
 static var guardar_borrador := false
 
@@ -35,6 +37,8 @@ static func guardar() -> void:
 		cfg.set_value("gato", k, datos[k])
 	cfg.save(RUTA)
 
+static var _mats := {}
+
 static func _pivote(padre: Node3D, pos: Vector3) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos
@@ -44,8 +48,11 @@ static func _pivote(padre: Node3D, pos: Vector3) -> Node3D:
 static func _c(padre: Node3D, tam: Vector3, pos: Vector3, color: Color, giro := 0.0) -> MeshInstance3D:
 	var caja := BoxMesh.new()
 	caja.size = tam
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
+	if not _mats.has(color):
+		var nuevo := StandardMaterial3D.new()
+		nuevo.albedo_color = color
+		_mats[color] = nuevo
+	var m: StandardMaterial3D = _mats[color]
 	var mi := MeshInstance3D.new()
 	mi.mesh = caja
 	mi.material_override = m
@@ -105,18 +112,9 @@ static func construir(clase: String) -> Dictionary:
 	rig["cape"] = capa
 	rig["cape_s2"] = _pivote(capa, Vector3(0, -0.22, -0.04))
 	rig["cape_s3"] = _pivote(rig["cape_s2"], Vector3(0, -0.22, -0.04))
-	var tela := Color(0.75, 0.12, 0.25)
-	match int(datos["ropa"]):
-		1: _c(body, Vector3(0.46, 0.10, 0.36), Vector3(0, 0.45, 0), tela)
-		2:
-			_c(head, Vector3(0.70, 0.05, 0.56), Vector3(0, 0.99, 0), Color(0.25, 0.12, 0.40))
-			_c(head, Vector3(0.34, 0.24, 0.30), Vector3(0, 1.13, 0), Color(0.35, 0.18, 0.55))
-		3:
-			for n in [capa, rig["cape_s2"], rig["cape_s3"]]:
-				_c(n, Vector3(0.46, 0.23, 0.04), Vector3(0, -0.11, 0), tela)
-		4:
-			_c(body, Vector3(0.44, 0.34, 0.34), Vector3(0, 0.26, 0), Color(0.62, 0.66, 0.78))
-			_c(body, Vector3(0.43, 0.08, 0.33), Vector3(0, 0.02, 0), Color(0.9, 0.7, 0.2))
+	_detalles(head, body, ojos, int(datos["raza"]) if datos["pelo"] == 0 else -1, pelo, panza, mancha)
+	_accesorios(head, body, rig)
+	_fijo(clase, head, body)
 	if clase == "mago":
 		var libro := _pivote(body, Vector3(-0.52, 0.30, 0.18))
 		rig["book"] = libro
@@ -125,4 +123,169 @@ static func construir(clase: String) -> Dictionary:
 			rig["book_l" if s < 0 else "book_r"] = tapa
 			_c(tapa, Vector3(0.18, 0.04, 0.26), Vector3(s * 0.09, 0, 0), Color(0.45, 0.2, 0.65))
 			_c(tapa, Vector3(0.15, 0.02, 0.22), Vector3(s * 0.09, 0.03, 0), Color(0.95, 0.9, 0.75))
+	_unir(root)
 	return rig
+
+static func _detalles(head: Node3D, body: Node3D, ojos: Node3D, raza: int, pelo: Color, panza: Color, mancha: Color) -> void:
+	var tinta := Color(0.08, 0.05, 0.08)
+	for s in [-1.0, 1.0]:
+		_c(ojos, Vector3(0.028, 0.028, 0.012), Vector3(s * 0.15 - 0.03, 0.03, 0.256), Color.WHITE)
+		for k in 2:   # bigotes
+			_c(head, Vector3(0.18, 0.012, 0.012), Vector3(s * 0.25, 0.62 - k * 0.045, 0.27), Color(0.95, 0.95, 1.0), s * (8.0 - k * 16.0))
+		_c(head, Vector3(0.05, 0.015, 0.012), Vector3(s * 0.027, 0.578, 0.28), tinta, s * 20.0)   # boca
+		_c(head, Vector3(0.08, 0.16, 0.30), Vector3(s * 0.345, 0.62, 0.02), panza)   # cachetes
+		for k in 3:   # deditos
+			_c(body, Vector3(0.012, 0.05, 0.012), Vector3(s * 0.12 + (k - 1) * 0.05, -0.62, 0.22), tinta)
+	match raza:
+		1:   # calicó: naranja, negro, canela y dorado
+			var negro := Color(0.14, 0.11, 0.14)
+			var canela := Color(0.66, 0.34, 0.14)
+			var oro := Color(1.0, 0.72, 0.28)
+			for p in [[head, Vector3(0.26, 0.22, 0.02), Vector3(-0.19, 0.86, 0.236), negro], [head, Vector3(0.22, 0.13, 0.02), Vector3(0.21, 0.87, 0.238), oro],
+					[head, Vector3(0.30, 0.03, 0.34), Vector3(0.15, 0.975, -0.02), mancha], [head, Vector3(0.03, 0.26, 0.30), Vector3(-0.333, 0.80, -0.05), canela],
+					[head, Vector3(0.34, 0.30, 0.02), Vector3(0.10, 0.76, -0.235), negro], [body, Vector3(0.02, 0.22, 0.20), Vector3(0.203, 0.30, 0), mancha],
+					[body, Vector3(0.02, 0.18, 0.22), Vector3(-0.203, 0.08, -0.02), negro], [body, Vector3(0.24, 0.24, 0.02), Vector3(-0.06, 0.28, -0.155), canela],
+					[body, Vector3(0.14, 0.14, 0.02), Vector3(0.11, 0.06, -0.157), oro], [body, Vector3(0.175, 0.16, 0.195), Vector3(-0.12, -0.20, 0), mancha]]:
+				_c(p[0], p[1], p[2], p[3])
+		2:   # negro: mechón blanco
+			for k in 3:
+				_c(body, Vector3(0.14 - k * 0.04, 0.05, 0.02), Vector3(0, 0.36 - k * 0.05, 0.17), Color.WHITE)
+		3:   # diamante: destellos
+			for p in [Vector3(-0.22, 0.90, 0.24), Vector3(0.27, 0.55, 0.24), Vector3(0.14, 0.30, 0.17), Vector3(-0.13, 0.06, 0.17)]:
+				_c(head if p.y > 0.5 else body, Vector3(0.045, 0.045, 0.02), p, Color.WHITE, 45.0)
+		_:   # rayas atigradas
+			for k in 3:
+				_c(head, Vector3(0.05, 0.13 - absf(k - 1) * 0.04, 0.02), Vector3((k - 1) * 0.09, 0.90, 0.237), mancha)
+				for s in [-1.0, 1.0]:
+					_c(body, Vector3(0.02, 0.045, 0.24), Vector3(s * 0.205, 0.34 - k * 0.12, -0.02), mancha)
+
+static func _accesorios(head: Node3D, body: Node3D, rig: Dictionary) -> void:
+	var rojo := Color(0.80, 0.14, 0.24)
+	var oro := Color(1.0, 0.76, 0.22)
+	var cuero := Color(0.40, 0.23, 0.12)
+	var tinta := Color(0.08, 0.06, 0.10)
+	var clase_maga: bool = datos["clase"] == "mago"
+	match int(datos["cabeza"]):
+		1:
+			if not clase_maga:
+				_c(head, Vector3(0.70, 0.05, 0.56), Vector3(0, 0.99, 0), cuero)
+				_c(head, Vector3(0.36, 0.20, 0.32), Vector3(0, 1.11, 0), cuero)
+				_c(head, Vector3(0.37, 0.05, 0.33), Vector3(0, 1.04, 0), oro)
+		2:
+			if not clase_maga:
+				_c(head, Vector3(0.40, 0.08, 0.32), Vector3(0, 1.01, 0), oro)
+				for x in [-0.16, 0.0, 0.16]:
+					_c(head, Vector3(0.07, 0.13, 0.07), Vector3(x, 1.11, 0.12), oro)
+		3:
+			for s in [-1.0, 1.0]:
+				_c(head, Vector3(0.19, 0.03, 0.02), Vector3(s * 0.15, 0.825, 0.27), tinta)
+				_c(head, Vector3(0.19, 0.03, 0.02), Vector3(s * 0.15, 0.68, 0.27), tinta)
+				_c(head, Vector3(0.03, 0.17, 0.02), Vector3(s * 0.245, 0.752, 0.27), tinta)
+		4:
+			for s in [-1.0, 1.0]:
+				_c(head, Vector3(0.14, 0.12, 0.08), Vector3(0.15 + s * 0.09, 1.02, 0.18), rojo, s * 25.0)
+			_c(head, Vector3(0.06, 0.07, 0.09), Vector3(0.15, 1.02, 0.18), oro)
+		5:
+			if not clase_maga:
+				_c(head, Vector3(0.72, 0.18, 0.52), Vector3(0, 0.96, -0.01), Color(0.62, 0.66, 0.78))
+				_c(head, Vector3(0.07, 0.14, 0.40), Vector3(0, 1.10, 0), rojo)
+		6:
+			for k in 4:
+				_c(head, Vector3(0.09, 0.09, 0.04), Vector3(-0.22, 0.98, 0.21), Color(1.0, 0.55, 0.8), k * 22.5)
+			_c(head, Vector3(0.05, 0.05, 0.05), Vector3(-0.22, 0.98, 0.235), oro)
+	match int(datos["espalda"]):
+		1:
+			for n in [rig["cape"], rig["cape_s2"], rig["cape_s3"]]:
+				_c(n, Vector3(0.46, 0.23, 0.04), Vector3(0, -0.11, 0), rojo)
+				_c(n, Vector3(0.04, 0.23, 0.05), Vector3(0.22, -0.11, 0), oro)
+		2:
+			_c(body, Vector3(0.34, 0.36, 0.18), Vector3(0, 0.20, -0.25), cuero)
+			_c(body, Vector3(0.36, 0.12, 0.20), Vector3(0, 0.36, -0.25), Color(0.55, 0.34, 0.18))
+		3:
+			for s in [-1.0, 1.0]:
+				for k in 3:
+					_c(body, Vector3(0.28 - k * 0.05, 0.09, 0.03), Vector3(s * (0.34 - k * 0.04), 0.38 - k * 0.09, -0.20), Color(0.92, 0.94, 1.0), s * (28.0 - k * 10.0))
+		4:
+			_c(body, Vector3(0.14, 0.46, 0.14), Vector3(0.06, 0.24, -0.23), cuero, -25.0)
+			for k in 3:
+				_c(body, Vector3(0.025, 0.16, 0.025), Vector3(0.14 + k * 0.05, 0.52, -0.23 - (k % 2) * 0.04), oro, -25.0)
+		5:
+			_c(body, Vector3(0.44, 0.46, 0.14), Vector3(0, 0.20, -0.22), Color(0.22, 0.55, 0.30))
+			_c(body, Vector3(0.28, 0.30, 0.06), Vector3(0, 0.20, -0.31), Color(0.40, 0.75, 0.35))
+	match int(datos["cintura"]):
+		1:
+			_c(body, Vector3(0.43, 0.08, 0.33), Vector3(0, 0.0, 0), cuero)
+			_c(body, Vector3(0.11, 0.11, 0.03), Vector3(0, 0.0, 0.175), oro)
+		2:
+			_c(body, Vector3(0.42, 0.04, 0.32), Vector3(0, 0.02, 0), cuero)
+			_c(body, Vector3(0.14, 0.17, 0.12), Vector3(0.23, -0.08, 0.06), Color(0.55, 0.34, 0.18))
+		3:
+			_c(body, Vector3(0.43, 0.13, 0.33), Vector3(0, 0.02, 0), rojo)
+			_c(body, Vector3(0.09, 0.28, 0.03), Vector3(-0.13, -0.14, 0.18), rojo, -8.0)
+		4:
+			for k in 3:
+				_c(body, Vector3(0.44 + k * 0.04, 0.07, 0.34 + k * 0.04), Vector3(0, 0.02 - k * 0.065, 0), Color(0.55, 0.22, 0.70) if k != 1 else oro)
+		5:
+			_c(body, Vector3(0.42, 0.04, 0.32), Vector3(0, 0.02, 0), cuero)
+			for x in [-0.14, 0.0, 0.14]:
+				_c(body, Vector3(0.07, 0.17, 0.07), Vector3(x, -0.08, 0.19), Color(0.95, 0.88, 0.65))
+
+# Accesorio fijo: se reconoce la clase de un vistazo
+static func _fijo(clase: String, head: Node3D, body: Node3D) -> void:
+	var oro := Color(1.0, 0.76, 0.22)
+	match clase:
+		"mago":
+			var tela := Color(0.34, 0.18, 0.62)
+			_c(head, Vector3(0.80, 0.05, 0.64), Vector3(0, 0.99, 0), tela)
+			for k in 4:
+				_c(head, Vector3(0.40 - k * 0.09, 0.12, 0.36 - k * 0.08), Vector3(k * k * 0.022, 1.07 + k * 0.11, 0), tela, -k * 9.0)
+			_c(head, Vector3(0.41, 0.05, 0.37), Vector3(0, 1.04, 0), oro)
+			_c(head, Vector3(0.08, 0.08, 0.02), Vector3(0, 1.13, 0.18), oro, 45.0)
+		"cat":   # audífonos de guitarrista
+			_c(head, Vector3(0.72, 0.05, 0.08), Vector3(0, 0.995, -0.08), Color(0.12, 0.10, 0.14))
+			for s in [-1.0, 1.0]:
+				_c(head, Vector3(0.10, 0.22, 0.20), Vector3(s * 0.38, 0.76, -0.08), Color(0.85, 0.12, 0.22))
+		"catknight":   # gorra blanca y broche
+			_c(head, Vector3(0.50, 0.12, 0.40), Vector3(0, 1.03, -0.02), Color(0.93, 0.95, 1.0))
+			_c(head, Vector3(0.51, 0.04, 0.41), Vector3(0, 0.99, -0.02), Color(0.15, 0.45, 0.95))
+			_c(body, Vector3(0.09, 0.09, 0.03), Vector3(0.10, 0.38, 0.17), oro, 45.0)
+		"pelu":   # collar con cascabel
+			_c(body, Vector3(0.44, 0.06, 0.34), Vector3(0, 0.45, 0), Color(0.90, 0.15, 0.30))
+			_c(body, Vector3(0.10, 0.10, 0.08), Vector3(0, 0.40, 0.19), oro)
+		"negro":   # pañuelo ninja
+			_c(head, Vector3(0.68, 0.17, 0.08), Vector3(0, 0.56, 0.25), Color(0.55, 0.08, 0.14))
+			_c(body, Vector3(0.44, 0.08, 0.34), Vector3(0, 0.45, 0), Color(0.55, 0.08, 0.14))
+
+# Junta las cajas de cada articulación en una sola malla con color por vértice (menos dibujos)
+static var _mat_unido: StandardMaterial3D = null
+
+static func _unir(nodo: Node3D) -> void:
+	var piezas: Array = []
+	for hijo in nodo.get_children():
+		if hijo is MeshInstance3D:
+			if not str(hijo.name).begins_with("Claws"):
+				piezas.append(hijo)
+		elif hijo is Node3D:
+			_unir(hijo)
+	if piezas.is_empty():
+		return
+	if _mat_unido == null:
+		_mat_unido = StandardMaterial3D.new()
+		_mat_unido.vertex_color_use_as_albedo = true
+		_mat_unido.vertex_color_is_srgb = true
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for mi in piezas:
+		var datos_malla: Array = mi.mesh.surface_get_arrays(0)
+		var color: Color = mi.material_override.albedo_color
+		var t: Transform3D = mi.transform
+		for i in datos_malla[Mesh.ARRAY_INDEX]:
+			st.set_color(color)
+			st.set_normal((t.basis * datos_malla[Mesh.ARRAY_NORMAL][i]).normalized())
+			st.add_vertex(t * datos_malla[Mesh.ARRAY_VERTEX][i])
+		nodo.remove_child(mi)
+		mi.free()
+	var unida := MeshInstance3D.new()
+	unida.mesh = st.commit()
+	unida.material_override = _mat_unido
+	nodo.add_child(unida)

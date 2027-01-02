@@ -35,6 +35,7 @@ var luz_real := true
 var contador := false
 
 var _panel: Control
+var _borrar: Button
 var _botones: Dictionary = {}
 var _label: Label
 var _reloj := 0.0
@@ -105,6 +106,7 @@ func _crear_interfaz() -> void:
 		_botones[op[0]] = _boton(fila, "", _siguiente.bind(op))
 		_botones[op[0]].custom_minimum_size.x = 150
 
+	_borrar = _boton(caja, "BORRAR NIVEL", _borrar_nivel)
 	_boton(caja, "CERRAR [ESC]", alternar)
 
 func _boton(padre: Node, texto: String, accion: Callable) -> Button:
@@ -114,6 +116,13 @@ func _boton(padre: Node, texto: String, accion: Callable) -> Button:
 	b.pressed.connect(accion)
 	padre.add_child(b)
 	return b
+
+func _borrar_nivel() -> void:
+	if _borrar.text == "BORRAR NIVEL":   # pide confirmar con un segundo clic
+		_borrar.text = "¿SEGURO? clic otra vez"
+		return
+	Progression.borrar()
+	_borrar.text = "NIVEL BORRADO (vale en la próxima partida)"
 
 func _siguiente(op: Array) -> void:
 	set(op[0], op[2][(op[2].find(get(op[0])) + 1) % op[2].size()])
@@ -165,6 +174,7 @@ func aplicar_pasto(mm: MultiMesh) -> void:
 
 func alternar() -> void:
 	_panel.visible = not _panel.visible
+	_borrar.text = "BORRAR NIVEL"
 	if _panel.visible:
 		_estaba_pausado = get_tree().paused
 		get_tree().paused = true

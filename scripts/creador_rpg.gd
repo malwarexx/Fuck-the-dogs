@@ -1,7 +1,7 @@
 extends CanvasLayer
 # Creador de personaje estilo RPG clásico
 const G = preload("res://scripts/gato_base.gd")
-const FILAS := [["raza", "Raza"], ["clase", "Clase"], ["pelo", "Color de pelo"], ["ojos", "Ojos"], ["orejas", "Orejitas"], ["ropa", "Ropa"]]
+const FILAS := [["raza", "Raza"], ["clase", "Clase"], ["pelo", "Color de pelo"], ["ojos", "Ojos"], ["orejas", "Orejitas"], ["cabeza", "Cabeza"], ["espalda", "Espalda"], ["cintura", "Cintura"]]
 var _mundo: SubViewport
 var _modelo: Node3D
 var _textos := {}
@@ -46,7 +46,7 @@ func _ready() -> void:
 	env.environment.ambient_light_color = Color(0.65, 0.62, 0.8)
 	_mundo.add_child(env)
 	var lista := VBoxContainer.new()
-	lista.add_theme_constant_override("separation", 10)
+	lista.add_theme_constant_override("separation", 4)
 	fila.add_child(lista)
 	for f in FILAS:
 		var linea := HBoxContainer.new()
@@ -77,7 +77,7 @@ func _cambiar(k: String, paso: int) -> void:
 	if k == "clase":
 		G.datos[k] = G.CLASES[posmod(G.CLASES.find(G.datos[k]) + paso, G.CLASES.size())]
 	else:
-		var lista: Array = {"raza": G.RAZAS, "pelo": G.PELO, "ojos": G.OJOS, "orejas": G.OREJAS, "ropa": G.ROPA}[k]
+		var lista: Array = {"raza": G.RAZAS, "pelo": G.PELO, "ojos": G.OJOS, "orejas": G.OREJAS, "cabeza": G.CABEZA, "espalda": G.ESPALDA, "cintura": G.CINTURA}[k]
 		G.datos[k] = posmod(int(G.datos[k]) + paso, lista.size())
 	G.guardar_borrador = true
 	SoundManager.play_hit()
@@ -90,7 +90,9 @@ func _refrescar() -> void:
 	_textos["pelo"].text = G.PELO[d["pelo"]][0]
 	_textos["ojos"].text = G.OJOS[d["ojos"]][0]
 	_textos["orejas"].text = G.OREJAS[d["orejas"]]
-	_textos["ropa"].text = G.ROPA[d["ropa"]]
+	_textos["cabeza"].text = G.CABEZA[d["cabeza"]]
+	_textos["espalda"].text = G.ESPALDA[d["espalda"]]
+	_textos["cintura"].text = G.CINTURA[d["cintura"]]
 	if _modelo != null:
 		_modelo.queue_free()
 	var rig: Dictionary = G.construir(d["clase"])

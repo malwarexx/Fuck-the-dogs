@@ -32,6 +32,12 @@ static func _ensure_loaded() -> void:
 			d[k] = int(cfg.get_value(cid, k, 0))
 		_data[str(cid)] = d
 
+# Deja a todas las clases como nuevas (nivel inicial, armas chafas)
+static func borrar() -> void:
+	_loaded = true
+	_data.clear()
+	_save()
+
 static func reset_cache() -> void:
 	_loaded = false
 	_data.clear()
